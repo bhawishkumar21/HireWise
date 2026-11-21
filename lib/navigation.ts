@@ -1,0 +1,79 @@
+import {
+  Bell,
+  BriefcaseBusiness,
+  CalendarClock,
+  ChartPie,
+  ClipboardList,
+  FileUser,
+  LayoutDashboard,
+  ScanSearch,
+  Search,
+  Settings,
+  SquareKanban,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+/**
+ * Single source of truth for navigation in both workspaces.
+ * `planned` items render as disabled "Soon" entries — they are not links —
+ * so later phases only need to flip the status and add the route.
+ */
+export type NavStatus = "live" | "planned";
+
+export interface NavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  status: NavStatus;
+}
+
+export interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+export const HR_NAV: NavSection[] = [
+  {
+    title: "Recruiting",
+    items: [
+      { label: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard, status: "live" },
+      { label: "Jobs", href: "/hr/jobs", icon: BriefcaseBusiness, status: "live" },
+      { label: "Candidates", href: "/hr/candidates", icon: Users, status: "planned" },
+      { label: "Screening", href: "/hr/screening", icon: ScanSearch, status: "planned" },
+      { label: "Pipeline", href: "/hr/pipeline", icon: SquareKanban, status: "planned" },
+      { label: "Interviews", href: "/hr/interviews", icon: CalendarClock, status: "planned" },
+    ],
+  },
+  {
+    title: "Insights",
+    items: [{ label: "Reports", href: "/hr/reports", icon: ChartPie, status: "planned" }],
+  },
+  {
+    title: "System",
+    items: [{ label: "Admin settings", href: "/hr/settings", icon: Settings, status: "planned" }],
+  },
+];
+
+export const CANDIDATE_NAV: NavItem[] = [
+  { label: "Overview", href: "/portal/overview", icon: LayoutDashboard, status: "planned" },
+  { label: "Browse jobs", href: "/portal/jobs", icon: Search, status: "planned" },
+  { label: "Apply", href: "/portal/apply", icon: ClipboardList, status: "live" },
+  { label: "My applications", href: "/portal/applications", icon: FileUser, status: "planned" },
+  { label: "Interviews", href: "/portal/interviews", icon: CalendarClock, status: "planned" },
+];
+
+export const CANDIDATE_NOTIFICATIONS: NavItem = {
+  label: "Notifications",
+  href: "/portal/notifications",
+  icon: Bell,
+  status: "planned",
+};
+
+export function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function findHrItem(pathname: string): NavItem | undefined {
+  return HR_NAV.flatMap((s) => s.items).find((i) => isActive(pathname, i.href));
+}

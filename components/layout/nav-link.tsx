@@ -1,0 +1,58 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { SoonBadge } from "@/components/ui/badge";
+import { cn } from "@/lib/cn";
+import { isActive, type NavItem } from "@/lib/navigation";
+
+interface NavLinkProps {
+  item: NavItem;
+  /** "sidebar" = full-width row; "bar" = compact horizontal tab. */
+  variant?: "sidebar" | "bar";
+  onNavigate?: () => void;
+}
+
+export function NavLink({ item, variant = "sidebar", onNavigate }: NavLinkProps) {
+  const pathname = usePathname();
+  const active = item.status === "live" && isActive(pathname, item.href);
+  const Icon = item.icon;
+
+  const base =
+    variant === "sidebar"
+      ? "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors"
+      : "relative inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors";
+
+  if (item.status === "planned") {
+    return (
+      <span
+        aria-disabled="true"
+        title={`${item.label} — coming in a later phase`}
+        className={cn(base, "cursor-not-allowed text-fg-subtle/80")}
+      >
+        <Icon className="size-4 shrink-0 opacity-70" aria-hidden />
+        <span className="truncate">{item.label}</span>
+        <SoonBadge className={variant === "sidebar" ? "ml-auto" : undefined} />
+        <span className="sr-only">(not available yet)</span>
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        base,
+        active ? "bg-brand-soft text-brand-ink" : "text-fg-muted hover:bg-subtle hover:text-fg",
+      )}
+    >
+      {variant === "sidebar" && active && (
+        <span className="absolute top-1.5 bottom-1.5 -left-3 w-1 rounded-r-full bg-brand" aria-hidden />
+      )}
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className="truncate">{item.label}</span>
+    </Link>
+  );
+}
