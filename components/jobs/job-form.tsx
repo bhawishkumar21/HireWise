@@ -1,326 +1,500 @@
 "use client";
 
+import { Building2, Globe, House, Lock, MapPinned, Send, FilePen } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Plus, Split, Trash2 } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardFooter, CardHeader } from "@/components/ui/card";
+import { Button, buttonStyles } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
 import { DonutChart } from "@/components/ui/donut-chart";
 import { Field } from "@/components/ui/field";
-import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
-import { EMPLOYMENT_TYPES, type ApiError, type Department, type EmploymentType } from "@/lib/types";
-import { fieldErrorsOf, jobSchema, MAX_SKILLS, totalWeight } from "@/lib/validation";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { RadioCards } from "@/components/ui/radio-cards";
+import { TagInput } from "@/components/ui/tag-input";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
+import { JOB_STATUS_META } from "@/lib/labels";
+import {
+  EMPLOYMENT_TYPES,
+  type ApiError,
+  type Department,
+  type EmploymentType,
+  type Job,
+  type JobVisibility,
+  type WorkplaceType,
+} from "@/lib/types";
+import { createJobSchema, fieldErrorsOf, MAX_SKILLS_PER_LIST, updateJobSchema, WEIGHT_FIELDS } from "@/lib/validation";
 
-interface SkillRow {
-  id: number;
-  skill_name: string;
-  weightage: string;
-  is_mandatory: boolean;
+interface FormValues {
+  title: string;
+  department_id: string;
+  employment_type: EmploymentType | "";
+  workplace_type: WorkplaceType;
+  location: string;
+  summary: string;
+  description: string;
+  responsibilities: string;
+  required_qualifications: string;
+  preferred_qualifications: string;
+  required_skills: string[];
+  optional_skills: string[];
+  minimum_experience: string;
+  maximum_experience: string;
+  education_requirements: string;
+  application_deadline: string;
+  vacancies: string;
+  visibility: JobVisibility;
+  status: "draft" | "published";
+  screening_criteria: string;
+  min_passing_score: string;
+  technical_skills_weight: string;
+  experience_weight: string;
+  education_weight: string;
+  projects_weight: string;
 }
 
-const SLOT_ORDER = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-let rowSeq = 0;
-const newRow = (skill_name = "", weightage = "", is_mandatory = false): SkillRow => ({
-  id: ++rowSeq,
-  skill_name,
-  weightage,
-  is_mandatory,
-});
+type Errors = Partial<Record<keyof FormValues | "weights", string>>;
 
-export function JobForm({ departments }: { departments: Department[] }) {
+const DEFAULT_WEIGHTS = { technical_skills_weight: "40", experience_weight: "30", education_weight: "15", projects_weight: "15" };
+
+const WEIGHT_META: Record<(typeof WEIGHT_FIELDS)[number], { label: string; color: string }> = {
+  technical_skills_weight: { label: "Technical skills", color: "var(--series-1)" },
+  experience_weight: { label: "Experience", color: "var(--series-3)" },
+  education_weight: { label: "Education", color: "var(--series-7)" },
+  projects_weight: { label: "Projects / relevance", color: "var(--series-4)" },
+};
+
+/** Order used to focus the first invalid field after submit. */
+const FIELD_ORDER: (keyof Errors)[] = [
+  "title", "department_id", "employment_type", "workplace_type", "location",
+  "summary", "description", "responsibilities", "required_qualifications", "preferred_qualifications",
+  "required_skills", "optional_skills", "minimum_experience", "maximum_experience", "education_requirements",
+  "application_deadline", "vacancies", "visibility", "status",
+  "screening_criteria", "min_passing_score", "weights",
+  ...WEIGHT_FIELDS,
+];
+
+function initialValues(job?: Job): FormValues {
+  if (!job) {
+    return {
+      title: "", department_id: "", employment_type: "", workplace_type: "on_site", location: "",
+      summary: "", description: "", responsibilities: "", required_qualifications: "", preferred_qualifications: "",
+      required_skills: [], optional_skills: [], minimum_experience: "0", maximum_experience: "",
+      education_requirements: "", application_deadline: "", vacancies: "1", visibility: "public", status: "draft",
+      screening_criteria: "", min_passing_score: "70", ...DEFAULT_WEIGHTS,
+    };
+  }
+  return {
+    title: job.title,
+    department_id: String(job.department_id),
+    employment_type: job.employment_type,
+    workplace_type: job.workplace_type,
+    location: job.location,
+    summary: job.summary,
+    description: job.description,
+    responsibilities: job.responsibilities,
+    required_qualifications: job.required_qualifications,
+    preferred_qualifications: job.preferred_qualifications,
+    required_skills: job.required_skills,
+    optional_skills: job.optional_skills,
+    minimum_experience: String(job.minimum_experience),
+    maximum_experience: job.maximum_experience === null ? "" : String(job.maximum_experience),
+    education_requirements: job.education_requirements,
+    application_deadline: job.application_deadline ?? "",
+    vacancies: String(job.vacancies),
+    visibility: job.visibility,
+    status: job.status === "published" ? "published" : "draft",
+    screening_criteria: job.screening_criteria,
+    min_passing_score: String(job.min_passing_score),
+    technical_skills_weight: String(job.technical_skills_weight),
+    experience_weight: String(job.experience_weight),
+    education_weight: String(job.education_weight),
+    projects_weight: String(job.projects_weight),
+  };
+}
+
+interface JobFormProps {
+  mode: "create" | "edit";
+  departments: Department[];
+  job?: Job;
+}
+
+export function JobForm({ mode, departments, job }: JobFormProps) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [departmentId, setDepartmentId] = useState("");
-  const [location, setLocation] = useState("Remote");
-  const [employmentType, setEmploymentType] = useState<EmploymentType>("Full-time");
-  const [description, setDescription] = useState("");
-  const [threshold, setThreshold] = useState(70);
-  const [skills, setSkills] = useState<SkillRow[]>(() => [newRow("", "50", true), newRow("", "50")]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const toast = useToast();
+  const [values, setValues] = useState<FormValues>(() => initialValues(job));
+  const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const parsedSkills = skills.map((s) => ({
-    skill_name: s.skill_name,
-    weightage: Number(s.weightage) || 0,
-    is_mandatory: s.is_mandatory,
-  }));
-  const total = totalWeight(parsedSkills);
-  const remaining = Math.round((100 - total) * 100) / 100;
+  const weightTotal = WEIGHT_FIELDS.reduce((sum, f) => sum + (Number(values[f]) || 0), 0);
 
-  function updateSkill(id: number, patch: Partial<SkillRow>) {
-    setSkills((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-    setErrors((e) => ({ ...e, skills: "" }));
+  function set<K extends keyof FormValues>(key: K, value: FormValues[K]) {
+    setValues((v) => ({ ...v, [key]: value }));
+    setErrors((e) => {
+      if (!e[key] && !(WEIGHT_FIELDS as readonly string[]).includes(key)) return e;
+      const next = { ...e, [key]: undefined };
+      if ((WEIGHT_FIELDS as readonly string[]).includes(key)) next.weights = undefined;
+      return next;
+    });
   }
 
-  function distributeEvenly() {
-    const n = skills.length;
-    const base = Math.floor((100 / n) * 100) / 100;
-    setSkills((rows) =>
-      rows.map((r, i) => ({ ...r, weightage: String(i === 0 ? Math.round((100 - base * (n - 1)) * 100) / 100 : base) })),
-    );
+  function applyErrors(fieldErrors: Record<string, string[] | undefined>) {
+    const next: Errors = {};
+    for (const [k, msgs] of Object.entries(fieldErrors)) if (msgs?.[0]) next[k as keyof Errors] = msgs[0];
+    setErrors(next);
+    const first = FIELD_ORDER.find((k) => next[k]);
+    if (first) {
+      const el = document.getElementById(first === "weights" ? "technical_skills_weight" : `field-${first}`) ?? document.getElementById(first);
+      el?.focus();
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    setSuccess(null);
 
-    const payload = {
-      title,
-      department_id: departmentId,
-      description,
-      location,
-      employment_type: employmentType,
-      min_passing_score: threshold,
-      skills: parsedSkills,
-    };
-    const parsed = jobSchema.safeParse(payload);
+    const payload: Partial<FormValues> = { ...values };
+    if (mode === "edit") delete payload.status; // status changes go through the job actions
+    const parsed = (mode === "create" ? createJobSchema : updateJobSchema).safeParse(payload);
     if (!parsed.success) {
-      setErrors(flatten(fieldErrorsOf(parsed.error)));
+      applyErrors(fieldErrorsOf(parsed.error));
+      setFormError("Please fix the highlighted fields.");
       return;
     }
-    setErrors({});
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/jobs", {
-        method: "POST",
+      const res = await fetch(mode === "create" ? "/api/jobs" : `/api/jobs/${job!.job_id}`, {
+        method: mode === "create" ? "POST" : "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(parsed.data),
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({ error: "Request failed." }))) as ApiError;
-        setFormError(body.error);
-        setErrors(flatten(body.fieldErrors ?? {}));
+      const body = (await res.json().catch(() => ({ error: "Unexpected response from the server." }))) as
+        | ApiError
+        | { job_id: string };
+
+      if (!res.ok || !("job_id" in body)) {
+        const err = body as ApiError;
+        setFormError(err.error ?? "Could not save the job.");
+        if (err.fieldErrors) applyErrors(err.fieldErrors);
+        toast.error(mode === "create" ? "Job not created" : "Changes not saved", err.error);
         return;
       }
-      setSuccess(`“${parsed.data.title}” is now open for applications.`);
-      setTitle("");
-      setDescription("");
-      setSkills([newRow("", "50", true), newRow("", "50")]);
+
+      if (mode === "create") {
+        toast.success(
+          values.status === "published" ? "Job published" : "Draft saved",
+          values.status === "published" ? "It's now open for applications." : "Publish it when you're ready.",
+        );
+      } else {
+        toast.success("Changes saved");
+      }
+      router.push(`/hr/jobs/${body.job_id}`);
       router.refresh();
     } catch {
-      setFormError("Network error — please try again.");
+      setFormError("Network error — check your connection and try again.");
+      toast.error("Network error", "Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  const err = (k: keyof Errors) => errors[k] ?? null;
+  const aria = (k: keyof FormValues) => ({
+    "aria-invalid": errors[k] ? true : undefined,
+    "aria-describedby": `field-${k}-msg`,
+  });
+
   return (
-    <Card as="section" aria-labelledby="new-job-title">
-      <CardHeader
-        title={<span id="new-job-title">Create a job posting</span>}
-        description="Published roles appear on the candidate portal immediately."
-      />
-      <form onSubmit={onSubmit} noValidate>
-        <div className="grid gap-x-10 gap-y-8 px-5 py-6 sm:px-6 lg:grid-cols-2">
-          {/* Role details */}
-          <fieldset className="flex flex-col gap-5">
-            <legend className="mb-4 text-xs font-semibold tracking-wider text-fg-subtle uppercase">Role details</legend>
-            <Field id="title" label="Job title" error={errors.title}>
-              <Input
-                id="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Backend Engineer"
-                aria-invalid={!!errors.title || undefined}
-                aria-describedby="title-msg"
-              />
-            </Field>
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      // Keep focused fields clear of the sticky action bar (WCAG 2.4.11).
+      className="flex flex-col gap-6 [&_:is(input,select,textarea,button)]:scroll-mb-28"
+    >
+      {/* ------------------------------------------------ Basic information */}
+      <Section title="Basic information" description="What the role is and where it's based.">
+        <Field id="field-title" label="Job title" error={err("title")} className="sm:col-span-2">
+          <Input id="field-title" value={values.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Senior Backend Engineer" maxLength={150} {...aria("title")} />
+        </Field>
+        <Field id="field-department_id" label="Department" error={err("department_id")}>
+          <Select id="field-department_id" value={values.department_id} onChange={(e) => set("department_id", e.target.value)} {...aria("department_id")}>
+            <option value="" disabled>
+              Select a department…
+            </option>
+            {departments.map((d) => (
+              <option key={d.department_id} value={d.department_id}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="field-employment_type" label="Employment type" error={err("employment_type")}>
+          <Select
+            id="field-employment_type"
+            value={values.employment_type}
+            onChange={(e) => set("employment_type", e.target.value as EmploymentType)}
+            {...aria("employment_type")}
+          >
+            <option value="" disabled>
+              Select a type…
+            </option>
+            {EMPLOYMENT_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+        </Field>
+        <div className="sm:col-span-2">
+          <RadioCards
+            name="workplace_type"
+            legend="Workplace type"
+            value={values.workplace_type}
+            onChange={(v) => set("workplace_type", v)}
+            error={err("workplace_type")}
+            options={[
+              { value: "on_site", label: "On-site", description: "Works from the office", icon: <Building2 className="size-4 text-fg-subtle" aria-hidden /> },
+              { value: "remote", label: "Remote", description: "Works from anywhere", icon: <House className="size-4 text-fg-subtle" aria-hidden /> },
+              { value: "hybrid", label: "Hybrid", description: "Mix of office and remote", icon: <MapPinned className="size-4 text-fg-subtle" aria-hidden /> },
+            ]}
+          />
+        </div>
+        <Field id="field-location" label="Job location" error={err("location")} hint="City and country, or a region for remote roles." className="sm:col-span-2">
+          <Input id="field-location" value={values.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Lahore, Pakistan" maxLength={120} {...aria("location")} />
+        </Field>
+      </Section>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="department" label="Department" error={errors.department_id}>
-                <Select
-                  id="department"
-                  value={departmentId}
-                  onChange={(e) => setDepartmentId(e.target.value)}
-                  aria-invalid={!!errors.department_id || undefined}
-                  aria-describedby="department-msg"
-                >
-                  <option value="" disabled>
-                    Select…
-                  </option>
-                  {departments.map((d) => (
-                    <option key={d.department_id} value={d.department_id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field id="employment" label="Employment type">
-                <Select id="employment" value={employmentType} onChange={(e) => setEmploymentType(e.target.value as EmploymentType)}>
-                  {EMPLOYMENT_TYPES.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </Select>
-              </Field>
+      {/* ------------------------------------------------ Description */}
+      <Section title="Job description" description="Tip: put each responsibility or qualification on its own line — it's shown as a list.">
+        <Field id="field-summary" label="Job summary" aside={`${values.summary.length}/500`} error={err("summary")} hint="One or two sentences shown in job listings." className="sm:col-span-2">
+          <Textarea id="field-summary" rows={2} maxLength={500} value={values.summary} onChange={(e) => set("summary", e.target.value)} className="resize-none" {...aria("summary")} />
+        </Field>
+        <Field id="field-description" label="Job description" error={err("description")} className="sm:col-span-2">
+          <Textarea
+            id="field-description"
+            rows={6}
+            value={values.description}
+            onChange={(e) => set("description", e.target.value)}
+            placeholder="About the team, the role and what success looks like…"
+            {...aria("description")}
+          />
+        </Field>
+        <Field id="field-responsibilities" label="Responsibilities" aside="Optional" error={err("responsibilities")} className="sm:col-span-2">
+          <Textarea id="field-responsibilities" rows={4} value={values.responsibilities} onChange={(e) => set("responsibilities", e.target.value)} placeholder={"Design and build REST APIs\nReview pull requests"} {...aria("responsibilities")} />
+        </Field>
+        <Field id="field-required_qualifications" label="Required qualifications" aside="Optional" error={err("required_qualifications")}>
+          <Textarea id="field-required_qualifications" rows={4} value={values.required_qualifications} onChange={(e) => set("required_qualifications", e.target.value)} {...aria("required_qualifications")} />
+        </Field>
+        <Field id="field-preferred_qualifications" label="Preferred qualifications" aside="Optional" error={err("preferred_qualifications")}>
+          <Textarea id="field-preferred_qualifications" rows={4} value={values.preferred_qualifications} onChange={(e) => set("preferred_qualifications", e.target.value)} {...aria("preferred_qualifications")} />
+        </Field>
+      </Section>
+
+      {/* ------------------------------------------------ Requirements */}
+      <Section title="Requirements" description="Skills and experience used for screening.">
+        <Field
+          id="field-required_skills"
+          label="Required skills"
+          aside={`${values.required_skills.length}/${MAX_SKILLS_PER_LIST}`}
+          error={err("required_skills")}
+          hint="Must-haves. Candidates missing one are flagged during screening."
+          className="sm:col-span-2"
+        >
+          <TagInput
+            id="field-required_skills"
+            tone="brand"
+            value={values.required_skills}
+            onChange={(v) => set("required_skills", v)}
+            blocked={values.optional_skills.map((s) => s.toLowerCase())}
+            invalid={Boolean(errors.required_skills)}
+            describedBy="field-required_skills-msg"
+            placeholder="e.g. TypeScript, PostgreSQL — press Enter after each"
+          />
+        </Field>
+        <Field
+          id="field-optional_skills"
+          label="Optional skills"
+          aside={`${values.optional_skills.length}/${MAX_SKILLS_PER_LIST}`}
+          error={err("optional_skills")}
+          hint="Nice-to-haves that improve the match."
+          className="sm:col-span-2"
+        >
+          <TagInput
+            id="field-optional_skills"
+            value={values.optional_skills}
+            onChange={(v) => set("optional_skills", v)}
+            blocked={values.required_skills.map((s) => s.toLowerCase())}
+            invalid={Boolean(errors.optional_skills)}
+            describedBy="field-optional_skills-msg"
+            placeholder="e.g. Docker, GraphQL"
+          />
+        </Field>
+        <div className="grid grid-cols-2 gap-5">
+          <Field id="field-minimum_experience" label="Min. years" error={err("minimum_experience")}>
+            <Input id="field-minimum_experience" type="number" inputMode="decimal" min={0} max={50} step={0.5} value={values.minimum_experience} onChange={(e) => set("minimum_experience", e.target.value)} {...aria("minimum_experience")} />
+          </Field>
+          <Field id="field-maximum_experience" label="Max. years" aside="Optional" error={err("maximum_experience")}>
+            <Input id="field-maximum_experience" type="number" inputMode="decimal" min={0} max={50} step={0.5} value={values.maximum_experience} onChange={(e) => set("maximum_experience", e.target.value)} placeholder="No limit" {...aria("maximum_experience")} />
+          </Field>
+        </div>
+        <Field id="field-education_requirements" label="Education requirements" aside="Optional" error={err("education_requirements")}>
+          <Input id="field-education_requirements" value={values.education_requirements} onChange={(e) => set("education_requirements", e.target.value)} placeholder="e.g. BS in Computer Science or equivalent" maxLength={2000} {...aria("education_requirements")} />
+        </Field>
+      </Section>
+
+      {/* ------------------------------------------------ Application settings */}
+      <Section title="Application settings" description="When and how candidates can apply.">
+        <Field id="field-application_deadline" label="Application deadline" aside="Optional" error={err("application_deadline")} hint="Leave empty to accept applications until you close the job.">
+          <Input id="field-application_deadline" type="date" value={values.application_deadline} onChange={(e) => set("application_deadline", e.target.value)} {...aria("application_deadline")} />
+        </Field>
+        <Field id="field-vacancies" label="Number of vacancies" error={err("vacancies")}>
+          <Input id="field-vacancies" type="number" inputMode="numeric" min={1} max={1000} step={1} value={values.vacancies} onChange={(e) => set("vacancies", e.target.value)} {...aria("vacancies")} />
+        </Field>
+        <div className="sm:col-span-2">
+          <RadioCards
+            name="visibility"
+            legend="Job visibility"
+            columns={2}
+            value={values.visibility}
+            onChange={(v) => set("visibility", v)}
+            error={err("visibility")}
+            options={[
+              { value: "public", label: "Public", description: "Listed on the candidate portal", icon: <Globe className="size-4 text-fg-subtle" aria-hidden /> },
+              { value: "internal", label: "Internal", description: "Hidden from the portal", icon: <Lock className="size-4 text-fg-subtle" aria-hidden /> },
+            ]}
+          />
+        </div>
+        {mode === "create" ? (
+          <div className="sm:col-span-2">
+            <RadioCards
+              name="status"
+              legend="Job status"
+              columns={2}
+              value={values.status}
+              onChange={(v) => set("status", v)}
+              error={err("status")}
+              options={[
+                { value: "draft", label: "Save as draft", description: "Only HR can see it; publish later", icon: <FilePen className="size-4 text-fg-subtle" aria-hidden /> },
+                { value: "published", label: "Publish now", description: "Open for applications immediately", icon: <Send className="size-4 text-fg-subtle" aria-hidden /> },
+              ]}
+            />
+          </div>
+        ) : (
+          job && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-subtle/50 px-4 py-3 text-sm text-fg-muted sm:col-span-2">
+              Current status:
+              <Badge tone={JOB_STATUS_META[job.status].tone} dot={JOB_STATUS_META[job.status].dot} size="md">
+                {JOB_STATUS_META[job.status].label}
+              </Badge>
+              <span className="text-xs">Use the actions on the job page to publish, close or archive.</span>
             </div>
+          )
+        )}
+      </Section>
 
-            <Field id="location" label="Location" error={errors.location}>
-              <Input id="location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Lahore / Hybrid" />
-            </Field>
+      {/* ------------------------------------------------ Screening configuration */}
+      <Section
+        title="Screening configuration"
+        description="Stored with the job for AI screening, which arrives in a later phase."
+        badge={<Badge tone="ai">Used by AI screening</Badge>}
+      >
+        <Field id="field-screening_criteria" label="Job-specific screening criteria" aside="Optional" error={err("screening_criteria")} hint="Plain-language guidance, e.g. “Prioritise candidates who have led a migration.”" className="sm:col-span-2">
+          <Textarea id="field-screening_criteria" rows={3} maxLength={4000} value={values.screening_criteria} onChange={(e) => set("screening_criteria", e.target.value)} {...aria("screening_criteria")} />
+        </Field>
+        <Field id="field-min_passing_score" label="Pass threshold" aside="%" error={err("min_passing_score")} hint="Minimum overall match score to pass automatic screening.">
+          <Input id="field-min_passing_score" type="number" inputMode="numeric" min={0} max={100} value={values.min_passing_score} onChange={(e) => set("min_passing_score", e.target.value)} {...aria("min_passing_score")} />
+        </Field>
+        <div className="hidden sm:block" aria-hidden />
 
-            <Field id="description" label="Description" aside="Optional" error={errors.description}>
-              <Textarea
-                id="description"
-                rows={5}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="resize-y"
-                placeholder="Responsibilities, requirements, perks…"
-              />
-            </Field>
-          </fieldset>
-
-          {/* Screening criteria */}
-          <fieldset className="flex flex-col gap-6">
-            <legend className="mb-4 text-xs font-semibold tracking-wider text-fg-subtle uppercase">Screening criteria</legend>
-
-            <Field
-              id="threshold"
-              label="Minimum passing AI score"
-              aside={<span className="text-sm font-bold text-fg tabular-nums">{threshold}%</span>}
-              error={errors.min_passing_score}
-              hint="Applicants below this score, or missing a must-have skill, are auto-rejected."
+        <fieldset className="flex flex-col gap-4 sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <legend className="text-[0.8125rem] font-semibold text-fg">Scoring weights</legend>
+            <Badge tone={weightTotal === 100 ? "success" : "danger"} className="tabular-nums">
+              Total {weightTotal}%{weightTotal === 100 ? "" : " · must be 100%"}
+            </Badge>
+            <button
+              type="button"
+              onClick={() => (Object.entries(DEFAULT_WEIGHTS) as [keyof typeof DEFAULT_WEIGHTS, string][]).forEach(([k, v]) => set(k, v))}
+              className="ml-auto text-xs font-semibold text-brand-ink hover:underline"
             >
-              <div className="flex items-center gap-3">
-                <input
-                  id="threshold"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                  className="h-2 flex-1 cursor-pointer accent-[var(--brand)]"
-                  aria-describedby="threshold-msg"
-                />
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={threshold}
-                  onChange={(e) => setThreshold(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-                  controlSize="sm"
-                  className="w-16 text-center tabular-nums"
-                  aria-label="Minimum passing score"
-                />
-              </div>
-            </Field>
-
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <p className="text-[0.8125rem] font-semibold text-fg">Skill weightage</p>
-                <Badge tone={remaining === 0 ? "success" : "danger"} className="ml-auto tabular-nums">
-                  {remaining === 0 ? "100% allocated" : remaining > 0 ? `${remaining}% left` : `${-remaining}% over`}
-                </Badge>
-              </div>
-
-              <ul className="flex flex-col gap-2">
-                {skills.map((s, i) => (
-                  <li key={s.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                    <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: `var(--series-${SLOT_ORDER[i]})` }} aria-hidden />
-                    <Input
-                      aria-label={`Skill ${i + 1} name`}
-                      value={s.skill_name}
-                      onChange={(e) => updateSkill(s.id, { skill_name: e.target.value })}
-                      placeholder="Skill, e.g. SQL"
-                      controlSize="sm"
-                      className="min-w-0 flex-1 basis-40"
-                    />
-                    <div className="relative w-[4.5rem] shrink-0">
-                      <Input
-                        aria-label={`Skill ${i + 1} weightage percent`}
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        max={100}
-                        value={s.weightage}
-                        onChange={(e) => updateSkill(s.id, { weightage: e.target.value })}
-                        controlSize="sm"
-                        className="pr-6 text-right tabular-nums"
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-fg-subtle">%</span>
-                    </div>
-                    <Checkbox
-                      checked={s.is_mandatory}
-                      onChange={(e) => updateSkill(s.id, { is_mandatory: e.target.checked })}
-                      label="Must-have"
-                      className="shrink-0 text-xs"
-                      title="Candidates without this skill are auto-rejected"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setSkills((rows) => rows.filter((r) => r.id !== s.id))}
-                      disabled={skills.length === 1}
-                      aria-label={`Remove skill ${i + 1}`}
-                      className="ml-auto rounded-md p-1.5 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger-ink disabled:opacity-30 sm:ml-0"
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" disabled={skills.length >= MAX_SKILLS} onClick={() => setSkills((r) => [...r, newRow()])}>
-                  <Plus className="size-4" aria-hidden /> Add skill
-                </Button>
-                <Button variant="ghost" size="sm" onClick={distributeEvenly}>
-                  <Split className="size-4" aria-hidden /> Split evenly
-                </Button>
-              </div>
-              {errors.skills && (
-                <p className="text-xs font-medium text-danger-ink" role="alert">
-                  {errors.skills}
-                </p>
-              )}
+              Reset to 40 / 30 / 15 / 15
+            </button>
+          </div>
+          <div className="grid gap-5 lg:grid-cols-[1fr_auto]">
+            <div className="grid grid-cols-2 gap-4">
+              {WEIGHT_FIELDS.map((f) => (
+                <Field key={f} id={f} label={<span className="inline-flex items-center gap-2"><span className="size-2.5 rounded-[3px]" style={{ background: WEIGHT_META[f].color }} aria-hidden />{WEIGHT_META[f].label}</span>} aside="%" error={err(f)}>
+                  <Input
+                    id={f}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={values[f]}
+                    onChange={(e) => set(f, e.target.value)}
+                    aria-invalid={errors[f] || errors.weights ? true : undefined}
+                    aria-describedby={errors.weights ? "weights-msg" : `${f}-msg`}
+                  />
+                </Field>
+              ))}
             </div>
-
-            <div className="rounded-xl border border-line bg-subtle/40 p-4">
+            <div className="rounded-xl border border-line bg-subtle/40 p-4 lg:w-72">
               <DonutChart
                 bare
+                stacked
                 title="Weight split"
-                data={skills.map((s, i) => ({
-                  key: String(s.id),
-                  label: s.skill_name.trim() || `Skill ${i + 1}`,
-                  value: Number(s.weightage) || 0,
-                  color: `var(--series-${SLOT_ORDER[i]})`,
-                }))}
-                unit="allocated"
+                unit="of score"
                 showValues={false}
-                size={120}
-                emptyText="Set weightages to preview the split"
+                size={112}
+                emptyText="Set the weights"
+                data={WEIGHT_FIELDS.map((f) => ({ key: f, label: WEIGHT_META[f].label, value: Math.max(0, Number(values[f]) || 0), color: WEIGHT_META[f].color }))}
               />
             </div>
-          </fieldset>
-        </div>
-
-        {(formError || success) && (
-          <div className="px-5 pb-5 sm:px-6">
-            {formError && <Alert tone="danger">{formError}</Alert>}
-            {success && <Alert tone="success">{success}</Alert>}
           </div>
-        )}
+          {errors.weights && (
+            <p id="weights-msg" className="text-xs font-medium text-danger-ink" role="alert">
+              {errors.weights}
+            </p>
+          )}
+        </fieldset>
+      </Section>
 
-        <CardFooter>
+      {formError && <Alert tone="danger">{formError}</Alert>}
+
+      {/* Sticky action bar */}
+      <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-canvas/90 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link href={mode === "edit" && job ? `/hr/jobs/${job.job_id}` : "/hr/jobs"} className={buttonStyles({ variant: "ghost" })}>
+            Cancel
+          </Link>
           <Button type="submit" loading={submitting}>
-            Publish job
+            {mode === "edit" ? "Save changes" : values.status === "published" ? "Publish job" : "Save draft"}
           </Button>
-        </CardFooter>
-      </form>
-    </Card>
+        </div>
+      </div>
+    </form>
   );
 }
 
-/** Collapse zod paths like "skills.0.skill_name" into one message per top-level field. */
-function flatten(fieldErrors: Record<string, string[] | undefined>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [key, messages] of Object.entries(fieldErrors)) {
-    if (messages?.[0]) out[key] = messages[0];
-  }
-  return out;
+function Section({
+  title,
+  description,
+  badge,
+  children,
+}: {
+  title: string;
+  description?: string;
+  badge?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card as="section" aria-label={title}>
+      <CardHeader title={title} description={description} action={badge} />
+      <div className={cn("grid gap-5 px-5 py-5 sm:grid-cols-2 sm:px-6 sm:py-6")}>{children}</div>
+    </Card>
+  );
 }

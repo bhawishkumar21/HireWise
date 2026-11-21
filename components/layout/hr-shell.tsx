@@ -3,7 +3,7 @@
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { findHrItem, HR_NAV } from "@/lib/navigation";
@@ -16,8 +16,8 @@ import { NavLink } from "./nav-link";
  */
 export function HrShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-surface lg:flex">
+    <div className="min-h-dvh lg:pl-68">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center px-5">
           <Logo href="/hr/dashboard" context="HR" />
         </div>
@@ -70,10 +70,19 @@ function SidebarFooter() {
   );
 }
 
-function Topbar() {
-  const pathname = usePathname();
-  const current = findHrItem(pathname);
+/** Breadcrumb tail; reads the URL, so it streams in on dynamic routes. */
+function CurrentSection() {
+  const current = findHrItem(usePathname());
+  if (!current) return null;
+  return (
+    <>
+      <ChevronRight className="size-3.5 text-fg-subtle" aria-hidden />
+      <span className="font-semibold text-fg">{current.label}</span>
+    </>
+  );
+}
 
+function Topbar() {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
       <MobileDrawer label="HR navigation" className="-ml-1 lg:hidden">
@@ -100,12 +109,9 @@ function Topbar() {
 
       <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-sm lg:flex">
         <span className="text-fg-subtle">HR workspace</span>
-        {current && (
-          <>
-            <ChevronRight className="size-3.5 text-fg-subtle" aria-hidden />
-            <span className="font-semibold text-fg">{current.label}</span>
-          </>
-        )}
+        <Suspense fallback={null}>
+          <CurrentSection />
+        </Suspense>
       </nav>
 
       <div className="ml-auto flex items-center gap-1.5">

@@ -3,7 +3,7 @@ import { jsonError, postgresErrorResponse } from "@/lib/api";
 import { triggerN8nWebhook } from "@/lib/n8n";
 import { getSupabaseAdmin, RESUME_BUCKET } from "@/lib/supabase/admin";
 import type { ApplyResponse } from "@/lib/types";
-import { applicationSchema, fieldErrorsOf, validateResumeFile } from "@/lib/validation";
+import { applicationSchema, fieldErrorsOf, todayUTC, validateResumeFile } from "@/lib/validation";
 
 /** Signed link handed to n8n so it can download the PDF from the private bucket. */
 const N8N_RESUME_LINK_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -55,14 +55,16 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseAdmin();
 
-  // Job must exist and be open (the DB trigger enforces this too).
+  // Job must be published, public and before its deadline (the DB trigger
+  // enforces published + deadline too).
   const { data: job, error: jobError } = await supabase
-    .from("job_postings")
-    .select("job_id, status")
+    .from("jobs")
+    .select("job_id, status, visibility, application_deadline")
     .eq("job_id", input.job_id)
     .maybeSingle();
   if (jobError) return postgresErrorResponse(jobError, "apply:job");
-  if (!job || job.status !== "open") {
+  const deadlinePassed = Boolean(job?.application_deadline && job.application_deadline < todayUTC());
+  if (!job || job.status !== "published" || job.visibility !== "public" || deadlinePassed) {
     return jsonError(422, "This position is no longer accepting applications.", {
       job_id: ["Position is closed"],
     });

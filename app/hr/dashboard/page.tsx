@@ -1,59 +1,136 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { DashboardView } from "@/components/dashboard/dashboard-view";
-import { Alert } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
+import { HiringFunnel } from "@/components/dashboard/hiring-funnel";
+import { QuickActions } from "@/components/dashboard/quick-actions";
+import { RecentApplications } from "@/components/dashboard/recent-applications";
+import { RecentJobs } from "@/components/dashboard/recent-jobs";
+import { StatOverview } from "@/components/dashboard/stat-overview";
+import { StatusDistribution } from "@/components/dashboard/status-distribution";
+import { UpcomingInterviews } from "@/components/dashboard/upcoming-interviews";
+import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getDashboardData } from "@/lib/queries/dashboard";
+import { SectionError } from "@/components/ui/section-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getDashboardSummary,
+  listRecentApplications,
+  listUpcomingInterviews,
+  parseApplicationListParams,
+} from "@/lib/queries/dashboard";
+import { listRecentJobs } from "@/lib/queries/jobs";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+type SearchParams = PageProps<"/hr/dashboard">["searchParams"];
+
 export default function DashboardPage({ searchParams }: PageProps<"/hr/dashboard">) {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
-        title="Recruitment dashboard"
-        description="Review AI-screened applicants, make decisions and book interviews."
+        title="Dashboard"
+        description="Your recruitment pipeline at a glance."
+        actions={
+          <ButtonLink href="/hr/jobs/new">
+            <Plus className="size-4" aria-hidden /> Create job
+          </ButtonLink>
+        }
       />
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardLoader searchParams={searchParams} />
+
+      <Suspense fallback={<OverviewSkeleton />}>
+        <OverviewSection />
+      </Suspense>
+
+      <Suspense fallback={<Skeleton className="h-[30rem] rounded-2xl" />}>
+        <ApplicationsSection searchParams={searchParams} />
+      </Suspense>
+
+      <Suspense
+        fallback={
+          <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+            <Skeleton className="h-80 rounded-2xl" />
+            <Skeleton className="h-80 rounded-2xl" />
+          </div>
+        }
+      >
+        <JobsAndInterviewsSection />
       </Suspense>
     </div>
   );
 }
 
-async function DashboardLoader({ searchParams }: Pick<PageProps<"/hr/dashboard">, "searchParams">) {
+async function OverviewSection() {
   await connection();
-  const params = await searchParams;
-  // Blind screening is ON unless explicitly turned off (?blind=0).
-  const blind = params.blind !== "0";
+  const summary = await getDashboardSummary().catch((err: unknown) => err as Error);
+  if (summary instanceof Error) {
+    console.error(summary);
+    return <SectionError title="Dashboard statistics could not be loaded" error={summary} />;
+  }
 
-  const data = await getDashboardData(blind).catch((err: unknown) => {
-    console.error(err);
-    return null;
-  });
-  if (data) return <DashboardView data={data} />;
   return (
-    <Alert tone="danger" title="Dashboard data could not be loaded">
-      Check your Supabase environment variables and that <code className="font-mono">supabase/schema.sql</code> has been applied.
-    </Alert>
+    <>
+      <StatOverview summary={summary} />
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <StatusDistribution counts={summary.status_counts} />
+        <HiringFunnel funnel={summary.funnel} />
+        <div className="lg:col-span-2 xl:col-span-1">
+          <QuickActions />
+        </div>
+      </div>
+    </>
   );
 }
 
-function DashboardSkeleton() {
+async function ApplicationsSection({ searchParams }: { searchParams: SearchParams }) {
+  await connection();
+  const params = parseApplicationListParams(await searchParams);
+  const data = await listRecentApplications(params).catch((err: unknown) => err as Error);
+  if (data instanceof Error) {
+    console.error(data);
+    return <SectionError title="Recent applications could not be loaded" error={data} />;
+  }
+
+  const query: Record<string, string> = {};
+  if (params.q) query.q = params.q;
+  if (params.status !== "all") query.status = params.status;
+  if (params.sort !== "newest") query.sort = params.sort;
+
+  return <RecentApplications data={data} query={query} filtered={Boolean(params.q || params.status !== "all")} />;
+}
+
+async function JobsAndInterviewsSection() {
+  await connection();
+  const [jobs, interviews] = await Promise.allSettled([listRecentJobs(5), listUpcomingInterviews(5)]);
+
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-[1.6fr_1fr]">
+      {jobs.status === "fulfilled" ? (
+        <RecentJobs jobs={jobs.value} />
+      ) : (
+        <SectionError title="Recent jobs could not be loaded" error={jobs.reason} />
+      )}
+      {interviews.status === "fulfilled" ? (
+        <UpcomingInterviews interviews={interviews.value} />
+      ) : (
+        <SectionError title="Upcoming interviews could not be loaded" error={interviews.reason} />
+      )}
+    </div>
+  );
+}
+
+function OverviewSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-hidden>
-      <div className="grid gap-4 md:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-64 rounded-2xl" />
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-[8.5rem] rounded-2xl" />
         ))}
       </div>
-      <Skeleton className="h-14 rounded-2xl" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-56 rounded-2xl" />
-        ))}
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <Skeleton className="h-80 rounded-2xl" />
+        <Skeleton className="h-80 rounded-2xl" />
+        <Skeleton className="h-80 rounded-2xl lg:col-span-2 xl:col-span-1" />
       </div>
     </div>
   );

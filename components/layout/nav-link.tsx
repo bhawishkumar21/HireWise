@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { SoonBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import { isActive, type NavItem } from "@/lib/navigation";
@@ -13,9 +14,26 @@ interface NavLinkProps {
   onNavigate?: () => void;
 }
 
-export function NavLink({ item, variant = "sidebar", onNavigate }: NavLinkProps) {
+/**
+ * Navigation entry. The active state depends on the URL, which is runtime data
+ * on dynamic routes (e.g. /hr/jobs/[jobId]); the link is prerendered inactive
+ * and the active state streams in behind a Suspense boundary.
+ */
+export function NavLink(props: NavLinkProps) {
+  if (props.item.status === "planned") return <NavLinkView {...props} active={false} />;
+  return (
+    <Suspense fallback={<NavLinkView {...props} active={false} />}>
+      <ActiveNavLink {...props} />
+    </Suspense>
+  );
+}
+
+function ActiveNavLink(props: NavLinkProps) {
   const pathname = usePathname();
-  const active = item.status === "live" && isActive(pathname, item.href);
+  return <NavLinkView {...props} active={isActive(pathname, props.item.href)} />;
+}
+
+function NavLinkView({ item, variant = "sidebar", onNavigate, active }: NavLinkProps & { active: boolean }) {
   const Icon = item.icon;
 
   const base =

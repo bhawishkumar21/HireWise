@@ -24,6 +24,8 @@ interface DonutChartProps {
   size?: number;
   /** Render without the card surface (when already inside a card). */
   bare?: boolean;
+  /** Always put the legend under the chart (for narrow containers). */
+  stacked?: boolean;
 }
 
 const GAP_PX = 2.5;
@@ -42,6 +44,7 @@ export function DonutChart({
   showValues = true,
   size = 168,
   bare = false,
+  stacked = false,
 }: DonutChartProps) {
   const [active, setActive] = useState<string | null>(null);
   const titleId = useId();
@@ -84,7 +87,7 @@ export function DonutChart({
           {emptyText}
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
+        <div className={cn("flex flex-col items-center gap-5", !stacked && "sm:flex-row sm:items-center")}>
           <div className="relative shrink-0" style={{ width: size, height: size }}>
             <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}: ${slices.map((s) => `${s.label} ${s.value}`).join(", ")}`}>
               {arcs.map((a) => (
@@ -103,7 +106,7 @@ export function DonutChart({
               ))}
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center" aria-live="polite">
-              <span className="text-2xl leading-none font-bold tracking-tight text-fg tabular-nums">
+              <span className={cn("leading-none font-bold tracking-tight text-fg tabular-nums", size < 140 ? "text-lg" : "text-2xl")}>
                 {activeSlice ? (showValues ? activeSlice.value : formatPercent((activeSlice.value / total) * 100)) : showValues ? total : "100%"}
               </span>
               <span className="mt-1 max-w-[70%] truncate text-[0.6875rem] font-medium text-fg-subtle">
@@ -116,7 +119,7 @@ export function DonutChart({
             </div>
           </div>
 
-          <ul className="flex w-full flex-col gap-1 text-sm">
+          <ul className={cn("flex w-full min-w-0 flex-col gap-1 text-sm", !stacked && "sm:w-auto sm:flex-1")}>
             {slices.map((s) => (
               <li key={s.key}>
                 <button

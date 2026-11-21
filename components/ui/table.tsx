@@ -7,7 +7,9 @@ import { cn } from "@/lib/cn";
  */
 export function Table({ className, caption, children, ...props }: HTMLAttributes<HTMLTableElement> & { caption?: string }) {
   return (
-    <div className="w-full overflow-x-auto">
+    // `relative` keeps absolutely positioned sr-only text inside the scroll box,
+    // otherwise it escapes and widens the whole page on small screens.
+    <div className="relative w-full overflow-x-auto">
       <table className={cn("w-full border-collapse text-left text-sm", className)} {...props}>
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}

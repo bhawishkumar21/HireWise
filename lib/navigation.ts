@@ -35,23 +35,31 @@ export interface NavSection {
 
 export const HR_NAV: NavSection[] = [
   {
-    title: "Recruiting",
+    title: "Overview",
+    items: [{ label: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard, status: "live" }],
+  },
+  {
+    title: "Recruitment",
     items: [
-      { label: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard, status: "live" },
       { label: "Jobs", href: "/hr/jobs", icon: BriefcaseBusiness, status: "live" },
       { label: "Candidates", href: "/hr/candidates", icon: Users, status: "planned" },
-      { label: "Screening", href: "/hr/screening", icon: ScanSearch, status: "planned" },
+      { label: "AI Screening", href: "/hr/screening", icon: ScanSearch, status: "planned" },
+    ],
+  },
+  {
+    title: "Hiring",
+    items: [
       { label: "Pipeline", href: "/hr/pipeline", icon: SquareKanban, status: "planned" },
       { label: "Interviews", href: "/hr/interviews", icon: CalendarClock, status: "planned" },
     ],
   },
   {
     title: "Insights",
-    items: [{ label: "Reports", href: "/hr/reports", icon: ChartPie, status: "planned" }],
+    items: [{ label: "Reports & Analytics", href: "/hr/reports", icon: ChartPie, status: "planned" }],
   },
   {
-    title: "System",
-    items: [{ label: "Admin settings", href: "/hr/settings", icon: Settings, status: "planned" }],
+    title: "Administration",
+    items: [{ label: "Settings", href: "/hr/settings", icon: Settings, status: "planned" }],
   },
 ];
 

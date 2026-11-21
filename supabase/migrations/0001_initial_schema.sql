@@ -2,8 +2,13 @@
 --  Automated HR Resume Screening & Recruitment Management System
 --  PostgreSQL / Supabase schema  —  Phase 1
 --
---  Run this whole file in the Supabase SQL Editor. It is idempotent: running it
---  again will not duplicate tables, triggers, policies or seed rows.
+--  STATUS: already applied to the project database (formerly supabase/schema.sql).
+--  Do NOT re-run it after 0002 — 0002 renames job_postings → jobs and removes
+--  job_skills_weightage. On a brand-new database, run 0001 then 0002 in order.
+--
+--  Known gap fixed in 0002: newer Supabase projects do not auto-grant table
+--  privileges to the API roles, so this file alone leaves service_role with
+--  "permission denied". 0002 adds explicit GRANTs.
 --
 --  Contents
 --    1. Enum types
