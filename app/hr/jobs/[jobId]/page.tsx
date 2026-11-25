@@ -12,6 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { SectionError } from "@/components/ui/section-error";
 import { JOB_STATUS_META, VISIBILITY_META, WORKPLACE_LABEL } from "@/lib/labels";
 import { getJob } from "@/lib/queries/jobs";
+import { JobScreeningPanel } from "@/components/ai/job-screening-panel";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isAiConfigured } from "@/lib/ai/gemini";
+import { getJobRoster, listScreenableCandidates } from "@/lib/ai/queries";
 
 export const metadata: Metadata = { title: "Job details" };
 
@@ -70,6 +74,21 @@ async function JobDetails({ params }: Pick<PageProps<"/hr/jobs/[jobId]">, "param
         <JobContent job={job} />
         <JobFacts job={job} />
       </div>
+
+      <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+        <ScreeningSection jobId={job.job_id} />
+      </Suspense>
     </div>
   );
+}
+
+/** Phase 4: applicants + AI screening for this job. Loads independently. */
+async function ScreeningSection({ jobId }: { jobId: string }) {
+  const result = await Promise.all([getJobRoster(jobId), listScreenableCandidates()]).catch((err: unknown) => err as Error);
+  if (result instanceof Error) {
+    console.error(result);
+    return <SectionError title="Candidates and screenings could not be loaded" error={result} />;
+  }
+  const [roster, candidates] = result;
+  return <JobScreeningPanel jobId={jobId} roster={roster} candidates={candidates} aiConfigured={isAiConfigured()} />;
 }

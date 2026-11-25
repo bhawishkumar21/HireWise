@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { CandidateProfile } from "@/lib/candidates/types";
 import { ResumeManager } from "@/components/candidates/resume/resume-manager";
 import { ProfileHeader } from "./profile-header";
@@ -16,10 +16,12 @@ interface CandidateProfileViewProps {
   /** Extra cards for the side column (completion, HR metadata…). */
   aside?: ReactNode;
   headingAs?: "h1" | "h2";
+  /** HR only: AI parsing controls on each resume version. */
+  resumeAi?: ComponentProps<typeof ResumeManager>["ai"];
 }
 
 /** Full editable candidate profile, shared by HR and the candidate portal. */
-export function CandidateProfileView({ profile, apiBase, mode, showResume = false, startEditing, aside, headingAs }: CandidateProfileViewProps) {
+export function CandidateProfileView({ profile, apiBase, mode, showResume = false, startEditing, aside, headingAs, resumeAi }: CandidateProfileViewProps) {
   const c = profile.candidate;
   return (
     <div className="flex flex-col gap-6">
@@ -27,7 +29,7 @@ export function CandidateProfileView({ profile, apiBase, mode, showResume = fals
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <SummarySection summary={c.professional_summary} objective={c.career_objective} apiBase={apiBase} />
-          {showResume && <ResumeManager resumes={profile.resumes} apiBase={apiBase} description="PDF or DOCX, up to 5 MB. Files are private; links expire after 60 seconds." />}
+          {showResume && <ResumeManager resumes={profile.resumes} apiBase={apiBase} ai={resumeAi} description="PDF or DOCX, up to 5 MB. Files are private; links expire after 60 seconds." />}
           <ExperienceSection items={profile.experience} apiBase={apiBase} />
           <EducationSection items={profile.education} apiBase={apiBase} />
           <ProjectsSection items={profile.projects} apiBase={apiBase} />

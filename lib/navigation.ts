@@ -44,7 +44,7 @@ export const HR_NAV: NavSection[] = [
     items: [
       { label: "Jobs", href: "/hr/jobs", icon: BriefcaseBusiness, status: "live" },
       { label: "Candidates", href: "/hr/candidates", icon: Users, status: "live" },
-      { label: "AI Screening", href: "/hr/screening", icon: ScanSearch, status: "planned" },
+      { label: "AI Screening", href: "/hr/screening", icon: ScanSearch, status: "live" },
     ],
   },
   {

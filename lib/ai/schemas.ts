@@ -1,0 +1,260 @@
+import { z } from "zod";
+import { EDUCATION_LEVELS, EXPERIENCE_TYPES } from "@/lib/candidates/types";
+
+/*
+ * Schemas for AI output. Each serves twice: converted to JSON Schema to
+ * constrain Gemini's generation, and used with safeParse() to validate the
+ * reply before anything is stored. Then sanitize*() normalises the content.
+ */
+
+const s = (max: number) => z.string().max(max);
+const ns = (max: number) => z.string().max(max).nullable();
+const list = (max: number, itemMax = 60) => z.array(z.string().max(itemMax)).max(max);
+
+/* ---------- Resume parsing ---------- */
+
+export const parsedResumeSchema = z.object({
+  personal_information: z.object({
+    full_name: ns(120),
+    email: ns(254),
+    phone: ns(40),
+    location: ns(120),
+    headline: ns(160),
+  }),
+  professional_summary: ns(5000),
+  career_objective: ns(2000),
+  total_experience_years: z.number().min(0).max(60).nullable(),
+  technical_skills: list(60),
+  soft_skills: list(30),
+  education: z
+    .array(
+      z.object({
+        level: z.enum(EDUCATION_LEVELS).nullable(),
+        degree: ns(150),
+        institution: ns(150),
+        field_of_study: ns(150),
+        start_date: ns(20),
+        end_date: ns(20),
+        grade: ns(30),
+      }),
+    )
+    .max(15),
+  work_experience: z
+    .array(
+      z.object({
+        job_title: ns(150),
+        company_name: ns(150),
+        employment_type: z.enum(EXPERIENCE_TYPES).nullable(),
+        start_date: ns(20),
+        end_date: ns(20),
+        currently_working: z.boolean().nullable(),
+        description: ns(3000),
+      }),
+    )
+    .max(25),
+  projects: z
+    .array(
+      z.object({
+        name: ns(150),
+        description: ns(3000),
+        technologies: list(20, 40),
+        url: ns(500),
+      }),
+    )
+    .max(20),
+  certifications: z
+    .array(
+      z.object({
+        name: ns(150),
+        issuing_organization: ns(150),
+        issue_date: ns(20),
+        credential_url: ns(500),
+      }),
+    )
+    .max(20),
+  achievements: list(20, 400),
+});
+export type ParsedResume = z.infer<typeof parsedResumeSchema>;
+
+/* ---------- Job-match assessment (evidence only — no scores) ---------- */
+
+const skillMatch = z.object({
+  skill: s(60),
+  status: z.enum(["present", "related", "absent"]),
+  evidence: ns(300),
+});
+
+export const screeningAssessmentSchema = z.object({
+  required_skills: z.array(skillMatch).max(30),
+  optional_skills: z.array(skillMatch).max(30),
+  experience: z.object({
+    relevant_years: z.number().min(0).max(60).nullable(),
+    relevance: z.enum(["high", "medium", "low", "none", "unknown"]),
+    relevant_roles: z.array(z.object({ title: s(150), company: ns(150), reason: s(300) })).max(10),
+    summary: s(800),
+  }),
+  education: z.object({
+    requirement_met: z.enum(["yes", "partial", "no", "unknown", "not_required"]),
+    candidate_education: ns(300),
+    summary: s(600),
+  }),
+  projects: z.object({
+    items: z
+      .array(
+        z.object({
+          name: s(150),
+          relevance: z.enum(["high", "medium", "low", "none"]),
+          technologies: list(15, 40),
+          reason: s(300),
+        }),
+      )
+      .max(10),
+    summary: s(600),
+  }),
+  strengths: list(8, 300),
+  verification_points: list(8, 300),
+});
+export type ScreeningAssessment = z.infer<typeof screeningAssessmentSchema>;
+
+/* ---------- JSON Schema for Gemini ---------- */
+
+/** Zod → JSON Schema, minus keywords the Gemini schema subset doesn't need. */
+export function toGeminiSchema(schema: z.ZodType): unknown {
+  const json = z.toJSONSchema(schema, { target: "draft-2020-12" });
+  return strip(json);
+}
+
+function strip(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strip);
+  if (node && typeof node === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (k === "$schema" || k === "additionalProperties") continue;
+      out[k] = strip(v);
+    }
+    return out;
+  }
+  return node;
+}
+
+/* ---------- Sanitising ---------- */
+
+// Control characters (except tab/newline) are stripped from every string.
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+export function cleanText(v: string | null | undefined): string | null {
+  if (v === null || v === undefined) return null;
+  const t = v.replace(CONTROL, "").trim();
+  return t.length ? t : null;
+}
+
+export function uniqueStrings(values: string[], max: number): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values) {
+    const v = cleanText(raw)?.replace(/\s+/g, " ");
+    if (!v) continue;
+    const key = v.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** "2021", "2021-05", "2021-05-17" → YYYY-MM-DD (first of month/year); else null. */
+export function normaliseDate(v: string | null): string | null {
+  const t = cleanText(v);
+  if (!t) return null;
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(t);
+  if (!m) return null;
+  const [, y, mo = "01", d = "01"] = m;
+  const iso = `${y}-${mo}-${d}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return null;
+  if (Number(y) < 1950 || iso > new Date().toISOString().slice(0, 10)) return null;
+  return iso;
+}
+
+export function safeUrl(v: string | null): string | null {
+  const t = cleanText(v);
+  return t && /^https?:\/\/[^\s]+\.[^\s]+$/i.test(t) ? t.slice(0, 500) : null;
+}
+
+export function sanitizeParsedResume(p: ParsedResume): ParsedResume {
+  const pi = p.personal_information;
+  return {
+    personal_information: {
+      full_name: cleanText(pi.full_name),
+      email: cleanText(pi.email)?.toLowerCase() ?? null,
+      phone: cleanText(pi.phone),
+      location: cleanText(pi.location),
+      headline: cleanText(pi.headline),
+    },
+    professional_summary: cleanText(p.professional_summary),
+    career_objective: cleanText(p.career_objective),
+    total_experience_years: p.total_experience_years === null ? null : Math.round(p.total_experience_years * 10) / 10,
+    technical_skills: uniqueStrings(p.technical_skills, 60),
+    soft_skills: uniqueStrings(p.soft_skills, 30),
+    education: p.education
+      .map((e) => ({
+        level: e.level,
+        degree: cleanText(e.degree),
+        institution: cleanText(e.institution),
+        field_of_study: cleanText(e.field_of_study),
+        start_date: normaliseDate(e.start_date),
+        end_date: normaliseDate(e.end_date),
+        grade: cleanText(e.grade),
+      }))
+      .filter((e) => e.degree || e.institution),
+    work_experience: p.work_experience
+      .map((w) => ({
+        job_title: cleanText(w.job_title),
+        company_name: cleanText(w.company_name),
+        employment_type: w.employment_type,
+        start_date: normaliseDate(w.start_date),
+        end_date: w.currently_working ? null : normaliseDate(w.end_date),
+        currently_working: w.currently_working,
+        description: cleanText(w.description),
+      }))
+      .filter((w) => w.job_title || w.company_name),
+    projects: p.projects
+      .map((pr) => ({
+        name: cleanText(pr.name),
+        description: cleanText(pr.description),
+        technologies: uniqueStrings(pr.technologies, 20),
+        url: safeUrl(pr.url),
+      }))
+      .filter((pr) => pr.name),
+    certifications: p.certifications
+      .map((c) => ({
+        name: cleanText(c.name),
+        issuing_organization: cleanText(c.issuing_organization),
+        issue_date: normaliseDate(c.issue_date),
+        credential_url: safeUrl(c.credential_url),
+      }))
+      .filter((c) => c.name),
+    achievements: uniqueStrings(p.achievements, 20),
+  };
+}
+
+export function sanitizeAssessment(a: ScreeningAssessment): ScreeningAssessment {
+  const skill = (m: ScreeningAssessment["required_skills"][number]) => ({ ...m, skill: cleanText(m.skill) ?? "", evidence: cleanText(m.evidence) });
+  return {
+    required_skills: a.required_skills.map(skill).filter((m) => m.skill),
+    optional_skills: a.optional_skills.map(skill).filter((m) => m.skill),
+    experience: {
+      ...a.experience,
+      relevant_roles: a.experience.relevant_roles.map((r) => ({ title: cleanText(r.title) ?? "", company: cleanText(r.company), reason: cleanText(r.reason) ?? "" })).filter((r) => r.title),
+      summary: cleanText(a.experience.summary) ?? "",
+    },
+    education: { ...a.education, candidate_education: cleanText(a.education.candidate_education), summary: cleanText(a.education.summary) ?? "" },
+    projects: {
+      items: a.projects.items.map((i) => ({ ...i, name: cleanText(i.name) ?? "", technologies: uniqueStrings(i.technologies, 15), reason: cleanText(i.reason) ?? "" })).filter((i) => i.name),
+      summary: cleanText(a.projects.summary) ?? "",
+    },
+    strengths: uniqueStrings(a.strengths, 8),
+    verification_points: uniqueStrings(a.verification_points, 8),
+  };
+}

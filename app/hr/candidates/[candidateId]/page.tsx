@@ -14,6 +14,9 @@ import { getCandidateProfile } from "@/lib/candidates/queries";
 import type { CandidateProfile } from "@/lib/candidates/types";
 import { formatDateUTC } from "@/lib/format";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { CandidateScreeningsCard } from "@/components/ai/candidate-screenings-card";
+import { isAiConfigured } from "@/lib/ai/gemini";
+import { getLatestParsingByResume, listCandidateScreenings, listScreenableJobs } from "@/lib/ai/queries";
 
 export const metadata: Metadata = { title: "Candidate profile" };
 
@@ -38,6 +41,14 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/hr/candidates/
   }
   if (!profile) notFound();
 
+  // Phase 4 data. If the AI tables aren't available yet, the profile still works.
+  const [parsing, screenings, jobs] = await Promise.all([
+    getLatestParsingByResume(candidateId).catch(() => ({})),
+    listCandidateScreenings(candidateId).catch(() => []),
+    listScreenableJobs().catch(() => []),
+  ]);
+  const aiConfigured = isAiConfigured();
+
   return (
     <CandidateProfileView
       profile={profile}
@@ -45,9 +56,11 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/hr/candidates/
       mode="hr"
       showResume
       startEditing={sp.edit === "1"}
+      resumeAi={{ configured: aiConfigured, candidateId, parsing }}
       aside={
         <>
           <ProfileCompletionCard profile={profile} profileHref={`/hr/candidates/${candidateId}`} resumeHref="#resume" compact />
+          <CandidateScreeningsCard candidateId={candidateId} screenings={screenings} jobs={jobs} aiConfigured={aiConfigured} />
           <MetadataCard profile={profile} />
         </>
       }

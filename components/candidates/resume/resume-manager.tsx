@@ -13,6 +13,8 @@ import { cn } from "@/lib/cn";
 import { checkResumeFile, fileFormatLabel, formatFileSize, RESUME_ACCEPT } from "@/lib/candidates/storage";
 import type { ResumeItem } from "@/lib/candidates/types";
 import { uploadWithProgress } from "@/lib/client-api";
+import type { ParsingSummary } from "@/lib/ai/queries";
+import { ResumeParsingControls } from "@/components/ai/resume-parsing-controls";
 import { formatDateUTC } from "@/lib/format";
 
 interface ResumeManagerProps {
@@ -21,10 +23,12 @@ interface ResumeManagerProps {
   apiBase: string;
   title?: string;
   description?: string;
+  /** HR only: AI parsing status and actions per resume version. */
+  ai?: { configured: boolean; candidateId: string; parsing: Record<string, ParsingSummary> };
 }
 
 /** Upload, view, download, replace, delete and choose the primary resume. */
-export function ResumeManager({ resumes, apiBase, title = "Resume", description = "PDF or DOCX, up to 5 MB. One version is primary." }: ResumeManagerProps) {
+export function ResumeManager({ resumes, apiBase, title = "Resume", description = "PDF or DOCX, up to 5 MB. One version is primary.", ai }: ResumeManagerProps) {
   const { run, refresh, toast } = useProfileApi(apiBase);
   const primary = resumes.find((r) => r.is_primary) ?? null;
   const others = resumes.filter((r) => !r.is_primary);
@@ -42,7 +46,7 @@ export function ResumeManager({ resumes, apiBase, title = "Resume", description 
             {primary && (
               <div>
                 <p className="mb-2 text-xs font-semibold tracking-wider text-fg-subtle uppercase">Primary resume</p>
-                <ResumeRow resume={primary} apiBase={apiBase} run={run} refresh={refresh} toast={toast} />
+                <ResumeRow resume={primary} apiBase={apiBase} run={run} refresh={refresh} toast={toast} ai={ai} />
               </div>
             )}
             {others.length > 0 && (
@@ -51,7 +55,7 @@ export function ResumeManager({ resumes, apiBase, title = "Resume", description 
                 <ul className="flex flex-col gap-2">
                   {others.map((r) => (
                     <li key={r.resume_id}>
-                      <ResumeRow resume={r} apiBase={apiBase} run={run} refresh={refresh} toast={toast} />
+                      <ResumeRow resume={r} apiBase={apiBase} run={run} refresh={refresh} toast={toast} ai={ai} />
                     </li>
                   ))}
                 </ul>
@@ -183,12 +187,14 @@ function ResumeRow({
   run,
   refresh,
   toast,
+  ai,
 }: {
   resume: ResumeItem;
   apiBase: string;
   run: Api["run"];
   refresh: Api["refresh"];
   toast: Api["toast"];
+  ai?: ResumeManagerProps["ai"];
 }) {
   const replaceRef = useRef<HTMLInputElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -217,7 +223,7 @@ function ResumeRow({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-xl border p-4 transition-opacity sm:flex-row sm:items-center",
+        "flex flex-col gap-3 rounded-xl border p-4 transition-opacity sm:flex-row sm:flex-wrap sm:items-center",
         r.is_primary ? "border-brand/30 bg-brand-soft/40" : "border-line bg-surface",
         busy && "opacity-60",
       )}
@@ -279,6 +285,12 @@ function ResumeRow({
           <Trash2 className="size-4" aria-hidden /> Delete
         </Button>
       </div>
+
+      {ai && (
+        <div className="basis-full">
+          <ResumeParsingControls resumeId={r.resume_id} candidateId={ai.candidateId} parsing={ai.parsing[r.resume_id] ?? null} aiConfigured={ai.configured} />
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmDelete}

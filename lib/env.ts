@@ -26,4 +26,8 @@ export const env = {
   n8nParseResumeWebhook: () => optional("N8N_WEBHOOK_PARSE_RESUME"),
   n8nHrDecisionWebhook: () => optional("N8N_WEBHOOK_HR_DECISION"),
   n8nWebhookSecret: () => optional("N8N_WEBHOOK_SECRET"),
+  geminiApiKey: () => optional("GEMINI_API_KEY"),
+  /** Overridable without code changes, e.g. when Google retires a model. */
+  geminiModel: () => optional("GEMINI_MODEL") ?? "gemini-3.5-flash",
+  geminiTimeoutMs: () => Number(optional("GEMINI_TIMEOUT_MS") ?? 90_000),
 } as const;

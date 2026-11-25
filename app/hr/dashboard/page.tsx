@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { AiOverview } from "@/components/dashboard/ai-overview";
 import { HiringFunnel } from "@/components/dashboard/hiring-funnel";
 import { QuickActions } from "@/components/dashboard/quick-actions";
 import { RecentApplications } from "@/components/dashboard/recent-applications";
@@ -20,6 +21,7 @@ import {
   parseApplicationListParams,
 } from "@/lib/queries/dashboard";
 import { listRecentJobs } from "@/lib/queries/jobs";
+import { getAiSummary, listRecentScreenings } from "@/lib/ai/queries";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -40,6 +42,10 @@ export default function DashboardPage({ searchParams }: PageProps<"/hr/dashboard
 
       <Suspense fallback={<OverviewSkeleton />}>
         <OverviewSection />
+      </Suspense>
+
+      <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
+        <AiSection />
       </Suspense>
 
       <Suspense fallback={<Skeleton className="h-[30rem] rounded-2xl" />}>
@@ -80,6 +86,17 @@ async function OverviewSection() {
       </div>
     </>
   );
+}
+
+/** Phase 4: AI parsing/screening counters and recent results. */
+async function AiSection() {
+  await connection();
+  const result = await Promise.all([getAiSummary(), listRecentScreenings(5)]).catch((err: unknown) => err as Error);
+  if (result instanceof Error) {
+    console.error(result);
+    return <SectionError title="AI screening statistics could not be loaded" error={result} />;
+  }
+  return <AiOverview summary={result[0]} recent={result[1]} />;
 }
 
 async function ApplicationsSection({ searchParams }: { searchParams: SearchParams }) {
