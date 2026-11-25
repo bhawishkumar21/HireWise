@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Until the candidate overview ships, the portal opens on the application form. */
+/** The portal opens on the candidate dashboard (which asks to sign in if needed). */
 export default function PortalIndex() {
-  redirect("/portal/apply");
+  redirect("/portal/dashboard");
 }

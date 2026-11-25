@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { AuthCard } from "@/components/portal/auth-card";
+import { SignInForm } from "@/components/portal/auth-forms";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getSessionUser } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default function SignInPage({ searchParams }: PageProps<"/portal/sign-in">) {
+  return (
+    <AuthCard title="Welcome back" description="Sign in to manage your profile and resume.">
+      <Suspense fallback={<Skeleton className="h-72" />}>
+        <SignIn searchParams={searchParams} />
+      </Suspense>
+    </AuthCard>
+  );
+}
+
+async function SignIn({ searchParams }: Pick<PageProps<"/portal/sign-in">, "searchParams">) {
+  const sp = await searchParams;
+  const rawNext = typeof sp.next === "string" ? sp.next : "";
+  // Only same-site portal paths are allowed as a return target.
+  const next = rawNext.startsWith("/portal/") ? rawNext : "/portal/dashboard";
+  if (await getSessionUser().catch(() => null)) redirect(next);
+  const notice = sp.error === "link" ? "That confirmation link is invalid or has expired. Sign in, or create your account again." : null;
+  return <SignInForm next={next} notice={notice} />;
+}

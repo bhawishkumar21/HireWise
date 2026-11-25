@@ -6,10 +6,10 @@ import { Select } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { useUrlParams } from "./use-url-params";
 
-/** Debounced search box bound to the `q` URL param. */
-export function SearchParamInput({ placeholder, label }: { placeholder: string; label: string }) {
+/** Debounced search box bound to a URL param (default `q`). */
+export function SearchParamInput({ placeholder, label, name = "q" }: { placeholder: string; label: string; name?: string }) {
   const { get, set } = useUrlParams();
-  const urlValue = get("q");
+  const urlValue = get(name);
   const [value, setValue] = useState(urlValue);
   const timer = useRef<number | undefined>(undefined);
 
@@ -35,7 +35,7 @@ export function SearchParamInput({ placeholder, label }: { placeholder: string; 
           const next = e.target.value;
           setValue(next);
           window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => set({ q: next.trim() || null }), 350);
+          timer.current = window.setTimeout(() => set({ [name]: next.trim() || null }), 350);
         }}
         className="control h-9 pr-8 pl-9 [&::-webkit-search-cancel-button]:hidden"
       />
@@ -45,7 +45,7 @@ export function SearchParamInput({ placeholder, label }: { placeholder: string; 
           onClick={() => {
             setValue("");
             window.clearTimeout(timer.current);
-            set({ q: null });
+            set({ [name]: null });
           }}
           aria-label="Clear search"
           className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-fg-subtle hover:bg-subtle hover:text-fg"

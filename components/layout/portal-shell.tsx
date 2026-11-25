@@ -12,7 +12,7 @@ import { NavLink } from "./nav-link";
  * Candidate portal chrome: a friendlier, top-navigation layout (no sidebar)
  * so the candidate experience reads clearly differently from the HR workspace.
  */
-export function PortalShell({ children }: { children: ReactNode }) {
+export function PortalShell({ children, account }: { children: ReactNode; account?: ReactNode }) {
   const Bell = CANDIDATE_NOTIFICATIONS.icon;
 
   return (
@@ -24,10 +24,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
       />
 
       <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Logo href="/portal/apply" context="Careers" />
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
+          <Logo href="/portal/dashboard" context="Careers" />
 
-          <nav aria-label="Candidate portal" className="ml-6 hidden items-center gap-0.5 xl:flex">
+          <nav aria-label="Candidate portal" className="ml-4 hidden items-center gap-0.5 xl:flex">
             {CANDIDATE_NAV.map((item) => (
               <NavLink key={item.href} item={item} variant="bar" />
             ))}
@@ -43,6 +43,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               <span className="sr-only">Notifications (not available yet)</span>
             </span>
             <ThemeToggle />
+            {account}
             <MobileDrawer label="Candidate navigation" side="right" className="xl:hidden">
               {(close) => (
                 <nav aria-label="Candidate portal" className="flex flex-col gap-0.5">

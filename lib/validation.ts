@@ -238,7 +238,7 @@ export function todayUTC(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function isRealDate(v: string): boolean {
+export function isRealDate(v: string): boolean {
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }

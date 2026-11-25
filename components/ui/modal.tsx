@@ -30,6 +30,12 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     <dialog
       ref={ref}
       onClose={onClose}
+      onCancel={(e) => {
+        // Esc: let the owner decide (e.g. an unsaved-changes prompt) instead
+        // of the browser closing the dialog behind React's back.
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose(); // backdrop click
       }}

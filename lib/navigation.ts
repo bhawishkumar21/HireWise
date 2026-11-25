@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
   SquareKanban,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -42,7 +43,7 @@ export const HR_NAV: NavSection[] = [
     title: "Recruitment",
     items: [
       { label: "Jobs", href: "/hr/jobs", icon: BriefcaseBusiness, status: "live" },
-      { label: "Candidates", href: "/hr/candidates", icon: Users, status: "planned" },
+      { label: "Candidates", href: "/hr/candidates", icon: Users, status: "live" },
       { label: "AI Screening", href: "/hr/screening", icon: ScanSearch, status: "planned" },
     ],
   },
@@ -64,10 +65,11 @@ export const HR_NAV: NavSection[] = [
 ];
 
 export const CANDIDATE_NAV: NavItem[] = [
-  { label: "Overview", href: "/portal/overview", icon: LayoutDashboard, status: "planned" },
-  { label: "Browse jobs", href: "/portal/jobs", icon: Search, status: "planned" },
-  { label: "Apply", href: "/portal/apply", icon: ClipboardList, status: "live" },
-  { label: "My applications", href: "/portal/applications", icon: FileUser, status: "planned" },
+  { label: "Dashboard", href: "/portal/dashboard", icon: LayoutDashboard, status: "live" },
+  { label: "My Profile", href: "/portal/profile", icon: UserRound, status: "live" },
+  { label: "My Resume", href: "/portal/resume", icon: FileUser, status: "live" },
+  { label: "Browse Jobs", href: "/portal/jobs", icon: Search, status: "planned" },
+  { label: "My Applications", href: "/portal/applications", icon: ClipboardList, status: "planned" },
   { label: "Interviews", href: "/portal/interviews", icon: CalendarClock, status: "planned" },
 ];
 

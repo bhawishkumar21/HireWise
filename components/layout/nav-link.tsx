@@ -50,7 +50,13 @@ function NavLinkView({ item, variant = "sidebar", onNavigate, active }: NavLinkP
       >
         <Icon className="size-4 shrink-0 opacity-70" aria-hidden />
         <span className="truncate">{item.label}</span>
-        <SoonBadge className={variant === "sidebar" ? "ml-auto" : undefined} />
+        {variant === "sidebar" ? (
+          <SoonBadge className="ml-auto" />
+        ) : (
+          <sup className="-ml-1 text-[0.5625rem] font-semibold tracking-wide uppercase" aria-hidden>
+            soon
+          </sup>
+        )}
         <span className="sr-only">(not available yet)</span>
       </span>
     );

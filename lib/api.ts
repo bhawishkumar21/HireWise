@@ -14,6 +14,10 @@ export function jsonError(status: number, error: string, fieldErrors?: ApiError[
  */
 export function postgresErrorResponse(err: PostgrestError, context: string) {
   switch (err.code) {
+    case "HR401":
+      return jsonError(401, err.message);
+    case "HR403":
+      return jsonError(403, err.message);
     case "HR404":
       return jsonError(404, err.message);
     case "HR409":
