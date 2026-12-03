@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import { CircleAlert, CircleCheck, Hourglass, ListChecks, ScanSearch, SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -39,6 +40,7 @@ export default function ScreeningPage({ searchParams }: PageProps<"/hr/screening
 
 async function Overview() {
   await connection();
+  await requireHrPage();
   const configured = isAiConfigured();
   const result = await Promise.all([getAiSummary(), listScreenableJobs(), listScreenableCandidates()]).catch((err: unknown) => err as Error);
   if (result instanceof Error) {
@@ -71,6 +73,7 @@ async function Overview() {
 
 async function History({ searchParams }: { searchParams: PageProps<"/hr/screening">["searchParams"] }) {
   await connection();
+  await requireHrPage();
   const params = parseScreeningListParams(await searchParams);
   const result = await Promise.all([listScreenings(params), listScreenableJobs()]).catch((err: unknown) => err as Error);
   if (result instanceof Error) {

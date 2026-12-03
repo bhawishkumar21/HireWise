@@ -24,6 +24,6 @@ async function SignIn({ searchParams }: Pick<PageProps<"/portal/sign-in">, "sear
   // Only same-site portal paths are allowed as a return target.
   const next = rawNext.startsWith("/portal/") ? rawNext : "/portal/dashboard";
   if (await getSessionUser().catch(() => null)) redirect(next);
-  const notice = sp.error === "link" ? "That confirmation link is invalid or has expired. Sign in, or create your account again." : null;
+  const notice = sp.error === "link" ? "That link couldn't sign you in here. If you've already confirmed your email, just sign in below." : null;
   return <SignInForm next={next} notice={notice} />;
 }

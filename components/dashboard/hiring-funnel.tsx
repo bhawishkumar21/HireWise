@@ -5,9 +5,10 @@ import type { DashboardSummary } from "@/lib/types";
 
 const STAGES = [
   { key: "applied", label: "Applied", hint: "All applications", color: "var(--series-1)" },
-  { key: "screened", label: "Screened", hint: "Reviewed by AI or HR", color: "var(--series-3)" },
-  { key: "shortlisted", label: "Shortlisted", hint: "Approved or scheduled", color: "var(--series-7)" },
-  { key: "interviewing", label: "Interview", hint: "Interview scheduled", color: "var(--series-4)" },
+  { key: "reviewed", label: "Reviewed", hint: "Past screening", color: "var(--series-4)" },
+  { key: "shortlisted", label: "Shortlisted", hint: "Shortlisted or further", color: "var(--series-3)" },
+  { key: "interviewed", label: "Interviewed", hint: "Interview completed", color: "var(--series-7)" },
+  { key: "selected", label: "Selected", hint: "Final selection", color: "var(--series-6)" },
 ] as const;
 
 /** Stage counts as proportional bars, with conversion from the previous stage. */

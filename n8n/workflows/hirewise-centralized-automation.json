@@ -1,0 +1,1493 @@
+{
+  "id": "HwCentralAuto001",
+  "name": "HireWise — Centralized Email & Candidate Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## HireWise — Centralized Email & Candidate Automation\nOne webhook (**POST /webhook/hirewise/events**, header **X-HireWise-Secret**) for every HireWise event.\n\n1. **Validate event** → 400 with errors if invalid\n2. **Skip repeated deliveries** — same event_id + attempt never runs twice\n3. **Settings** — set the spreadsheet id here once\n4. **Route by event type** (Switch) → one **Map** node per event decides which Google Sheets rows change\n5. **Upsert** Candidates / Applications / Interviews / Hiring Records (*append or update* by HireWise id, empty values never overwrite)\n6. **Send e-mail (Gmail)** — HTML rendered and escaped by HireWise\n7. **Respond with result** — HireWise records e-mail and Sheets outcomes separately and retries temporary failures\n\nBottom-left: **schedule path** (the former \"Outbox Dispatcher\") asks HireWise every 5 min to send due retries.\nNo Gemini node: HireWise already parsed and screened the resume with Gemini; n8n reuses that score.",
+        "width": 620,
+        "height": 460
+      },
+      "id": "1b47419b-0001-4000-8000-000000000000",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -620
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hirewise/events",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "092f5ecb-0003-4000-8000-000000000000",
+      "name": "HireWise events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        0
+      ],
+      "webhookId": "4d8767e6-0002-4000-8000-000000000000",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HwCredInbound001",
+          "name": "HireWise → n8n webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validates the event sent by the HireWise server (lib/notifications/service.ts).\nconst EVENTS = [\"application_submitted\",\"resume_processed\",\"screening_completed\",\"candidate_shortlisted\",\"candidate_rejected\",\"interview_scheduled\",\"interview_rescheduled\",\"candidate_selected\"];\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst EMAIL = /^[^\\s@<>\"]+@[^\\s@<>\"]+\\.[^\\s@<>\"]+$/;\nconst MAX_AGE_MS = 10 * 60 * 1000; // replay window\n\nconst b = $input.first().json.body ?? {};\nconst errors = [];\nif (b.source !== 'hirewise') errors.push('source must be \"hirewise\"');\nif (!EVENTS.includes(b.event_type)) errors.push('unsupported event_type \"' + String(b.event_type) + '\"');\nif (!UUID.test(String(b.event_id ?? ''))) errors.push('event_id must be a UUID');\nif (!UUID.test(String(b.attempt_token ?? ''))) errors.push('attempt_token must be a UUID');\nif (!Number.isInteger(b.attempt) || b.attempt < 1) errors.push('attempt must be a positive integer');\nconst sentAt = Date.parse(String(b.sent_at ?? ''));\nif (!Number.isFinite(sentAt) || Math.abs(Date.now() - sentAt) > MAX_AGE_MS) errors.push('sent_at is missing or outside the 10-minute window');\nif (typeof b.deliver_email !== 'boolean') errors.push('deliver_email must be true or false');\nif (typeof b.sync_records !== 'boolean') errors.push('sync_records must be true or false');\nconst r = b.record;\nif (!r || typeof r !== 'object') errors.push('record is required');\nelse {\n  if (!r.candidate_name) errors.push('record.candidate_name is required');\n  if (b.sync_records && !r.candidate_id && !r.application_id) errors.push('record needs candidate_id or application_id');\n  if (b.sync_records && String(b.event_type).startsWith('interview_') && !(r.interview && UUID.test(String(r.interview.interview_id ?? '')))) errors.push('record.interview.interview_id is required for interview events');\n}\nif (b.deliver_email) {\n  const e = b.email;\n  if (!e || typeof e !== 'object') errors.push('email is required when deliver_email is true');\n  else {\n    if (!EMAIL.test(String(e.to ?? ''))) errors.push('email.to must be a valid address');\n    if (!e.subject || /[\\r\\n]/.test(e.subject)) errors.push('email.subject is required (single line)');\n    if (!e.html) errors.push('email.html is required');\n    if (e.reply_to && !EMAIL.test(String(e.reply_to))) errors.push('email.reply_to must be a valid address');\n  }\n}\nreturn [{ json: errors.length ? { valid: false, errors, event_id: b.event_id ?? null } : { valid: true, ...b } }];"
+      },
+      "id": "7b687575-0004-4000-8000-000000000000",
+      "name": "Validate event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ee257e53-0005-4000-8000-000000000000",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a84a36b2-0006-4000-8000-000000000000",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: false, event_id: $json.event_id, errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "c4e0899e-0007-4000-8000-000000000000",
+      "name": "Reject (400)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.event_id + ':' + $json.attempt_token }}",
+        "options": {
+          "scope": "node"
+        }
+      },
+      "id": "647915de-0008-4000-8000-000000000000",
+      "name": "Skip repeated deliveries",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        100,
+        -40
+      ],
+      "alwaysOutputData": true,
+      "notes": "HireWise gives every attempt a new token, so genuine retries pass and replays are dropped."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "fa259137-0009-4000-8000-000000000000",
+              "leftValue": "={{ !!$json.event_id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5aad986b-000a-4000-8000-000000000000",
+      "name": "New delivery?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        320,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ event_id: $('Validate event').first().json.event_id, duplicate: true, email: { status: 'skipped' }, sheets: { status: 'skipped' } }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "611598b9-000b-4000-8000-000000000000",
+      "name": "Duplicate (200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        540,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ⚙️ Settings — edit once after import.\n// Spreadsheet id = the long id in the sheet URL: https://docs.google.com/spreadsheets/d/<THIS>/edit\nconst SPREADSHEET_ID = '1A6B0_88l5jokaYjEZ5R9Ga1LhTAZE1eLq-VNBqxTwxM';\nreturn $input.all().map((item) => ({ json: { ...item.json, _settings: { spreadsheet_id: SPREADSHEET_ID } } }));"
+      },
+      "id": "06663335-000c-4000-8000-000000000000",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "9fb4d4db-000d-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "application_submitted",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "application_submitted"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "18d79708-000e-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "resume_processed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "resume_processed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "1dc09fb7-000f-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "screening_completed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "screening_completed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "1ff57be3-0010-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "candidate_shortlisted",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "candidate_shortlisted"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "7c86cb81-0011-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "candidate_rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "candidate_rejected"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "a99af663-0012-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "interview_scheduled",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "interview_scheduled"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "0a477ba1-0013-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "interview_rescheduled",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "interview_rescheduled"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "ebe7cd4e-0014-4000-8000-000000000000",
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "candidate_selected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "candidate_selected"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ba6b61c8-0015-4000-8000-000000000000",
+      "name": "Route by event type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        760,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  // New application: candidate + application rows.\n  rows.candidates = { ...candidateBase(), 'Applied Job': r.job_title, 'Application Date': r.application_date, 'Resume File Reference': r.resume_file, 'Application Status': r.application_status };\n  rows.applications = applicationBase();\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "afad4a31-0016-4000-8000-000000000000",
+      "name": "Map: application_submitted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  // Resume processing outcome on the candidate row (no resume contents).\n  rows.candidates = { ...candidateBase(), 'Resume File Reference': r.resume_file, 'Resume Status': r.resume_status };\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "ef361ed0-0017-4000-8000-000000000000",
+      "name": "Map: resume_processed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  // Advisory AI score — never changes the application status.\n  rows.candidates = { 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'AI Resume Score': r.ai_score, 'Screening Status': r.screening_status, 'Last Updated': r.updated_at };\n  if (r.application_id) {\n    rows.applications = { 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at };\n    rows.hiring = hiringBase();\n  }\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "c92c0e61-0018-4000-8000-000000000000",
+      "name": "Map: screening_completed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  rows.candidates = { ...candidateBase(), 'Applied Job': r.job_title, 'Application Status': r.application_status };\n  rows.applications = applicationBase();\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "ddbbbc8f-0019-4000-8000-000000000000",
+      "name": "Map: candidate_shortlisted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  // Status only — the rejection reason stays in HireWise.\n  rows.candidates = { ...candidateBase(), 'Applied Job': r.job_title, 'Application Status': r.application_status, 'Final Decision': r.final_decision };\n  rows.applications = applicationBase();\n  rows.hiring = { ...hiringBase(), 'Final Decision': r.final_decision };\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "ce90f79f-001a-4000-8000-000000000000",
+      "name": "Map: candidate_rejected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  const i = r.interview;\n  rows.interviews = { 'Interview ID': i.interview_id, 'Application ID': r.application_id, 'Candidate Name': r.candidate_name, 'Candidate Email': r.candidate_email, 'Job Title': r.job_title, 'Interview Round': i.round, 'Interview Date': i.date, 'Interview Time': i.time, 'Timezone': i.timezone, 'Interview Mode': i.mode, 'Meeting Link / Location': i.location_or_link, 'Assigned Interviewer': i.interviewers, 'Interview Status': i.status, 'Last Updated': r.updated_at };\n  rows.applications = applicationBase();\n  rows.candidates = { 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Application Status': r.application_status, 'Last Updated': r.updated_at };\n  rows.hiring = { ...hiringBase(), 'Interview Status': i.status + ' — ' + i.round + ' on ' + i.date };\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "1aba9f43-001b-4000-8000-000000000000",
+      "name": "Map: interview_scheduled",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  // Same Interview ID → the existing row is updated, never duplicated.\n  const i = r.interview;\n  rows.interviews = { 'Interview ID': i.interview_id, 'Application ID': r.application_id, 'Candidate Name': r.candidate_name, 'Candidate Email': r.candidate_email, 'Job Title': r.job_title, 'Interview Round': i.round, 'Interview Date': i.date, 'Interview Time': i.time, 'Timezone': i.timezone, 'Interview Mode': i.mode, 'Meeting Link / Location': i.location_or_link, 'Assigned Interviewer': i.interviewers, 'Interview Status': i.status, 'Last Updated': r.updated_at };\n  rows.hiring = { ...hiringBase(), 'Interview Status': i.status + ' — ' + i.round + ' on ' + i.date };\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "18d39b5b-001c-4000-8000-000000000000",
+      "name": "Map: interview_rescheduled",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ev = $input.first().json;\nconst r = ev.record;\n// Only non-empty values are written, so an update never blanks a valid cell.\nconst clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));\nconst rows = {};\nconst candidateBase = () => ({ 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Email': r.candidate_email, 'Phone': r.candidate_phone, 'Last Updated': r.updated_at });\nconst applicationBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'Application Date': r.application_date, 'AI Match Score': r.ai_score, 'Application Status': r.application_status, 'Last Updated': r.updated_at });\nconst hiringBase = () => ({ 'Application ID': r.application_id, 'Candidate ID': r.candidate_id, 'Candidate Name': r.candidate_name, 'Job Title': r.job_title, 'AI Match Score': r.ai_score, 'Last Updated': r.updated_at });\nif (ev.sync_records) {\n  rows.candidates = { ...candidateBase(), 'Applied Job': r.job_title, 'Application Status': r.application_status, 'Final Decision': r.final_decision };\n  rows.applications = applicationBase();\n  rows.hiring = { ...hiringBase(), 'Final Decision': r.final_decision, 'Selection Date': r.selection_date };\n}\nfor (const k of Object.keys(rows)) {\n  rows[k] = clean(rows[k]);\n  const key = { candidates: 'Candidate ID', applications: 'Application ID', interviews: 'Interview ID', hiring: 'Application ID' }[k];\n  if (!rows[k][key]) delete rows[k]; // no HireWise id → no row (never create anonymous rows)\n}\nreturn [{ json: { ...ev, rows } }];"
+      },
+      "id": "e9d63927-001d-4000-8000-000000000000",
+      "name": "Map: candidate_selected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        380
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "325c545c-001e-4000-8000-000000000000",
+      "name": "Event",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4b15051c-001f-4000-8000-000000000000",
+              "leftValue": "={{ !!($('Event').first().json.rows && $('Event').first().json.rows.candidates) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "378aac5f-0020-4000-8000-000000000000",
+      "name": "Candidates row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Event').first().json.rows.candidates }];"
+      },
+      "id": "bcf2d085-0021-4000-8000-000000000000",
+      "name": "Candidates row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json._settings.spreadsheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Candidates",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Candidate ID"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "9b1e42a5-0022-4000-8000-000000000000",
+      "name": "Upsert Candidates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1860,
+        -200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HwCredSheets0001",
+          "name": "HireWise Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Append or update by \"Candidate ID\"."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4714fed0-0023-4000-8000-000000000000",
+              "leftValue": "={{ !!($('Event').first().json.rows && $('Event').first().json.rows.applications) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "38c59b16-0024-4000-8000-000000000000",
+      "name": "Applications row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Event').first().json.rows.applications }];"
+      },
+      "id": "c82d661a-0025-4000-8000-000000000000",
+      "name": "Applications row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2300,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json._settings.spreadsheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Applications",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Application ID"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "66539b8e-0026-4000-8000-000000000000",
+      "name": "Upsert Applications",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2500,
+        -200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HwCredSheets0001",
+          "name": "HireWise Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Append or update by \"Application ID\"."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "531511b4-0027-4000-8000-000000000000",
+              "leftValue": "={{ !!($('Event').first().json.rows && $('Event').first().json.rows.interviews) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e8783260-0028-4000-8000-000000000000",
+      "name": "Interviews row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2740,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Event').first().json.rows.interviews }];"
+      },
+      "id": "6171f086-0029-4000-8000-000000000000",
+      "name": "Interviews row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2940,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json._settings.spreadsheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Interviews",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Interview ID"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "d2d3f4f2-002a-4000-8000-000000000000",
+      "name": "Upsert Interviews",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3140,
+        -200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HwCredSheets0001",
+          "name": "HireWise Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Append or update by \"Interview ID\"."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4503b289-002b-4000-8000-000000000000",
+              "leftValue": "={{ !!($('Event').first().json.rows && $('Event').first().json.rows.hiring) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "21b41d2f-002c-4000-8000-000000000000",
+      "name": "Hiring Records row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3380,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Event').first().json.rows.hiring }];"
+      },
+      "id": "9d25d77b-002d-4000-8000-000000000000",
+      "name": "Hiring Records row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3580,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json._settings.spreadsheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hiring Records",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Application ID"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "61578137-002e-4000-8000-000000000000",
+      "name": "Upsert Hiring Records",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3780,
+        -200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HwCredSheets0001",
+          "name": "HireWise Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Append or update by \"Application ID\"."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4903b8d5-002f-4000-8000-000000000000",
+              "leftValue": "={{ $('Event').first().json.deliver_email === true && !!$('Event').first().json.email }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0597fe69-0030-4000-8000-000000000000",
+      "name": "Send e-mail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4020,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Event').first().json.email.to }}",
+        "subject": "={{ $('Event').first().json.email.subject }}",
+        "emailType": "html",
+        "message": "={{ $('Event').first().json.email.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Event').first().json.email.sender_name }}",
+          "replyTo": "={{ $('Event').first().json.email.reply_to || '' }}"
+        }
+      },
+      "id": "4d67ddf6-0031-4000-8000-000000000000",
+      "name": "Send e-mail (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        4240,
+        -200
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "HwCredGmail00001",
+          "name": "HireWise Gmail"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "No automatic retry here: HireWise retries temporary failures with backoff, so one attempt = at most one e-mail."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Answer for HireWise: what Gmail and Google Sheets actually did.\nconst ev = $('Event').first().json;\nconst out = (name) => { try { return $(name).isExecuted ? $(name).first().json : null; } catch (e) { return null; } };\nconst errText = (j) => String(j?.error?.message ?? j?.error?.description ?? j?.error ?? j?.message ?? 'unknown error').slice(0, 400);\n\nconst TABS = [['candidates', 'Upsert Candidates'], ['applications', 'Upsert Applications'], ['interviews', 'Upsert Interviews'], ['hiring', 'Upsert Hiring Records']];\nconst problems = []; let written = 0;\nfor (const [key, nodeName] of TABS) {\n  if (!ev.rows || !ev.rows[key]) continue;\n  const j = out(nodeName);\n  if (!j) problems.push(nodeName + ': did not run');\n  else if (j.error) problems.push(nodeName + ': ' + errText(j));\n  else written++;\n}\nconst sheets = problems.length ? { status: 'failed', error: problems.join(' | ').slice(0, 900) }\n  : written ? { status: 'synced', error: null } : { status: 'skipped', error: null };\n\nlet email;\nif (!(ev.deliver_email && ev.email)) {\n  email = { status: 'skipped', message_id: null, error: null, permanent: false };\n} else {\n  const g = out('Send e-mail (Gmail)') ?? { error: 'Gmail node did not run' };\n  if (g.id && !g.error && (!Array.isArray(g.labelIds) || g.labelIds.includes('SENT'))) {\n    email = { status: 'sent', message_id: String(g.id), error: null, permanent: false };\n  } else {\n    const msg = errText(g);\n    // Bad address / malformed message can't succeed on retry; auth, quota (429) and 5xx can.\n    const permanent = /invalid to header|invalid (recipient|address|email)|recipient address required|invalid argument/i.test(msg);\n    email = { status: 'failed', message_id: null, error: 'Gmail: ' + msg, permanent };\n  }\n}\nreturn [{ json: { event_id: ev.event_id, email, sheets } }];"
+      },
+      "id": "7bae66fb-0032-4000-8000-000000000000",
+      "name": "Build result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "f2d082a1-0033-4000-8000-000000000000",
+      "name": "Respond with result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4680,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "c942b467-0034-4000-8000-000000000000",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -560,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/n8n/dispatch",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0fa6cb12-0035-4000-8000-000000000000",
+      "name": "Ask HireWise to send due events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -340,
+        520
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HwCredCallback01",
+          "name": "n8n → HireWise callback secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "notes": "Retries with backoff (1 → 5 → 15 → 60 min, max 5 attempts) and events whose instant dispatch failed."
+    },
+    {
+      "parameters": {
+        "content": "### Schedule path\nEvery 5 minutes → POST http://localhost:3000/api/n8n/dispatch (Bearer callback secret).\nHireWise then sends due events back to the webhook above.",
+        "width": 520,
+        "height": 120
+      },
+      "id": "5a65fd05-0036-4000-8000-000000000000",
+      "name": "Note 54",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        380
+      ]
+    }
+  ],
+  "connections": {
+    "HireWise events": {
+      "main": [
+        [
+          {
+            "node": "Validate event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate event": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Skip repeated deliveries",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject (400)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip repeated deliveries": {
+      "main": [
+        [
+          {
+            "node": "New delivery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New delivery?": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Duplicate (200)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Route by event type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by event type": {
+      "main": [
+        [
+          {
+            "node": "Map: application_submitted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: resume_processed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: screening_completed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: candidate_shortlisted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: candidate_rejected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: interview_scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: interview_rescheduled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map: candidate_selected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: application_submitted": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: resume_processed": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: screening_completed": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: candidate_shortlisted": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: candidate_rejected": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: interview_scheduled": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: interview_rescheduled": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map: candidate_selected": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event": {
+      "main": [
+        [
+          {
+            "node": "Candidates row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidates row?": {
+      "main": [
+        [
+          {
+            "node": "Candidates row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Applications row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidates row": {
+      "main": [
+        [
+          {
+            "node": "Upsert Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Candidates": {
+      "main": [
+        [
+          {
+            "node": "Applications row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Applications row?": {
+      "main": [
+        [
+          {
+            "node": "Applications row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Interviews row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Applications row": {
+      "main": [
+        [
+          {
+            "node": "Upsert Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Applications": {
+      "main": [
+        [
+          {
+            "node": "Interviews row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interviews row?": {
+      "main": [
+        [
+          {
+            "node": "Interviews row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hiring Records row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interviews row": {
+      "main": [
+        [
+          {
+            "node": "Upsert Interviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Interviews": {
+      "main": [
+        [
+          {
+            "node": "Hiring Records row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hiring Records row?": {
+      "main": [
+        [
+          {
+            "node": "Hiring Records row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send e-mail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hiring Records row": {
+      "main": [
+        [
+          {
+            "node": "Upsert Hiring Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Hiring Records": {
+      "main": [
+        [
+          {
+            "node": "Send e-mail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send e-mail?": {
+      "main": [
+        [
+          {
+            "node": "Send e-mail (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send e-mail (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Build result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build result": {
+      "main": [
+        [
+          {
+            "node": "Respond with result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Ask HireWise to send due events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {}
+}

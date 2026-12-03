@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import { Plus, SearchX, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -48,6 +49,7 @@ export default function CandidatesPage({ searchParams }: PageProps<"/hr/candidat
 
 async function StatsSection() {
   await connection();
+  await requireHrPage();
   const stats = await getCandidateStats().catch((err: unknown) => err as Error);
   if (stats instanceof Error) {
     console.error(stats);
@@ -58,6 +60,7 @@ async function StatsSection() {
 
 async function ListSection({ searchParams }: { searchParams: PageProps<"/hr/candidates">["searchParams"] }) {
   await connection();
+  await requireHrPage();
   const params = parseCandidateListParams(await searchParams);
   const page = await listCandidatesPage(params).catch((err: unknown) => err as Error);
   if (page instanceof Error) {

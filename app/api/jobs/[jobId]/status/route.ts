@@ -1,3 +1,4 @@
+import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
 import { changeJobStatus } from "@/lib/mutations/jobs";
@@ -13,6 +14,8 @@ import { jobActionSchema } from "@/lib/validation";
  *   restore    archived                → draft
  */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/jobs/[jobId]/status">) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const { jobId } = await ctx.params;
   let json: unknown;
   try {

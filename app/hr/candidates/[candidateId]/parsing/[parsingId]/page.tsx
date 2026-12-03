@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import { CircleCheck, CircleX } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -31,6 +32,7 @@ export default function ParsingReviewPage({ params }: PageProps<"/hr/candidates/
 
 async function Review({ params }: Pick<PageProps<"/hr/candidates/[candidateId]/parsing/[parsingId]">, "params">) {
   await connection();
+  await requireHrPage();
   const { candidateId, parsingId } = await params;
   const result = await Promise.all([getParsingDetail(parsingId), getCandidateProfile(getSupabaseAdmin(), candidateId)]).catch((err: unknown) => err as Error);
   if (result instanceof Error) {

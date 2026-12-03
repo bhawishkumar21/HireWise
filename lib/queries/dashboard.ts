@@ -8,7 +8,6 @@ import {
   type DashboardSummary,
   type Paginated,
   type RecentApplication,
-  type UpcomingInterview,
 } from "@/lib/types";
 
 export const APPLICATIONS_PAGE_SIZE = 8;
@@ -45,7 +44,7 @@ export async function listRecentApplications(
   let query = getSupabaseAdmin()
     .from("applications_full_view")
     .select(
-      "application_id, candidate_code, full_name, email, phone, job_id, job_title, department, applied_at, status, ai_overall_score, min_passing_score",
+      "application_id, candidate_id, candidate_code, full_name, email, phone, job_id, job_title, department, applied_at, status, ai_overall_score, min_passing_score",
       { count: "exact" },
     );
 
@@ -84,18 +83,4 @@ export async function listRecentApplications(
     page: p.page,
     pageSize,
   };
-}
-
-/* ---------- Upcoming interviews (read-only) ---------- */
-
-export async function listUpcomingInterviews(limit = 5): Promise<UpcomingInterview[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("applications_full_view")
-    .select("application_id, full_name, job_title, interview_start, interview_end, interviewer_name, interview_mode")
-    .eq("status", "scheduled")
-    .gte("interview_start", new Date().toISOString())
-    .order("interview_start", { ascending: true })
-    .limit(limit);
-  if (error) throw new Error(`Failed to load interviews: ${error.message}`);
-  return (data ?? []) as UpcomingInterview[];
 }

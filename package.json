@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "setup:hr-admin": "node --env-file=.env.local scripts/setup-hr-admin.mjs",
+    "email:preview": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/render-email-previews.mjs",
+    "n8n:generate": "node --env-file-if-exists=.env.local n8n/generate-workflows.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

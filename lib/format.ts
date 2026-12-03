@@ -2,14 +2,17 @@ import type { ApplicationStatus } from "@/lib/types";
 
 export const STATUS_META: Record<
   ApplicationStatus,
-  { label: string; color: string; tone: "neutral" | "info" | "good" | "critical" | "accent" }
+  { label: string; color: string; tone: "neutral" | "info" | "good" | "critical" | "accent"; candidateLabel: string }
 > = {
-  // Colors are categorical chart slots, fixed per status (color follows the entity).
-  submitted: { label: "Awaiting AI", color: "var(--series-4)", tone: "neutral" },
-  pending_hr: { label: "Pending HR", color: "var(--series-1)", tone: "info" },
-  approved: { label: "Approved", color: "var(--series-3)", tone: "good" },
-  scheduled: { label: "Scheduled", color: "var(--series-7)", tone: "accent" },
-  rejected: { label: "Rejected", color: "var(--series-2)", tone: "critical" },
+  // Fixed categorical slot per stage (colour follows the stage, never its rank).
+  applied: { label: "Applied", color: "var(--series-1)", tone: "neutral", candidateLabel: "Application received" },
+  screening: { label: "Screening", color: "var(--series-5)", tone: "info", candidateLabel: "In review" },
+  under_review: { label: "Under HR review", color: "var(--series-4)", tone: "info", candidateLabel: "In review" },
+  shortlisted: { label: "Shortlisted", color: "var(--series-3)", tone: "good", candidateLabel: "Shortlisted" },
+  interview_scheduled: { label: "Interview scheduled", color: "var(--series-7)", tone: "accent", candidateLabel: "Interview stage" },
+  interview_completed: { label: "Interview completed", color: "var(--series-2)", tone: "accent", candidateLabel: "Interview stage" },
+  selected: { label: "Selected", color: "var(--series-6)", tone: "good", candidateLabel: "Selected" },
+  rejected: { label: "Rejected", color: "var(--series-8)", tone: "critical", candidateLabel: "Not selected" },
 };
 
 /** Deterministic (server == client) formatting in UTC. */

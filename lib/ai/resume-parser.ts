@@ -1,5 +1,6 @@
 import "server-only";
 import type { MutationResult } from "@/lib/mutations/jobs";
+import { queueEmailDispatch } from "@/lib/notifications/service";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { AI_ERROR_MESSAGE, AiError, aiModelName, generateStructured, isAiConfigured } from "./gemini";
 import { PARSING_PROMPT_VERSION, PARSING_SYSTEM } from "./prompts";
@@ -102,6 +103,7 @@ export async function parseResume(resumeId: string, force = false): Promise<Muta
       .update({ status: "review_required", extracted_data: extracted, model_name: model, prompt_version: PARSING_PROMPT_VERSION, completed_at: new Date().toISOString() })
       .eq("parsing_id", parsingId);
     if (error) throw error;
+    queueEmailDispatch(); // resume-processed e-mail queued by the 0007 trigger
     return { ok: true, data: { parsing_id: parsingId, status: "review_required" } };
   } catch (err) {
     const { code, message } =
@@ -115,6 +117,7 @@ export async function parseResume(resumeId: string, force = false): Promise<Muta
       .from("resume_parsing_results")
       .update({ status: "failed", error_code: code, error_message: message, completed_at: new Date().toISOString() })
       .eq("parsing_id", parsingId);
+    if (code === "invalid_file") queueEmailDispatch();
     return fail(code === "not_configured" ? 503 : code === "invalid_file" ? 422 : 502, message);
   }
 }

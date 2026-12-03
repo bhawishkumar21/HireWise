@@ -1,5 +1,6 @@
 import "server-only";
 import type { MutationResult } from "@/lib/mutations/jobs";
+import { queueEmailDispatch } from "@/lib/notifications/service";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { AI_ERROR_MESSAGE, AiError, aiModelName, generateStructured, isAiConfigured } from "./gemini";
 import { SCREENING_SYSTEM, SCREENING_VERSION, untrustedBlock } from "./prompts";
@@ -57,17 +58,20 @@ export async function loadJobConfig(jobId: string): Promise<JobScreeningConfig |
  * The parsed data a screening uses: the candidate's primary resume, its latest
  * parse, preferring HR-approved data. Rejected extractions are never used.
  */
-export async function loadEvidence(candidateId: string): Promise<ScreeningEvidence | { problem: string }> {
+/**
+ * Evidence for a screening. With `resumeId` (an application's submitted resume)
+ * that exact resume is used; otherwise the primary/latest one.
+ */
+export async function loadEvidence(candidateId: string, resumeId?: string | null): Promise<ScreeningEvidence | { problem: string }> {
   const db = getSupabaseAdmin();
-  const { data: resume } = await db
-    .from("candidate_resumes")
-    .select("resume_id, original_file_name")
-    .eq("candidate_id", candidateId)
-    .order("is_primary", { ascending: false })
-    .order("uploaded_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (!resume) return { problem: "This candidate has no resume on their profile. Upload one first." };
+  let resumeQuery = db.from("candidate_resumes").select("resume_id, original_file_name").eq("candidate_id", candidateId);
+  resumeQuery = resumeId
+    ? resumeQuery.eq("resume_id", resumeId)
+    : resumeQuery.order("is_primary", { ascending: false }).order("uploaded_at", { ascending: false });
+  const { data: resume } = await resumeQuery.limit(1).maybeSingle();
+  if (!resume) {
+    return { problem: resumeId ? "The resume submitted with this application is no longer available." : "This candidate has no resume on their profile. Upload one first." };
+  }
 
   const { data: parsing } = await db
     .from("resume_parsing_results")
@@ -77,7 +81,9 @@ export async function loadEvidence(candidateId: string): Promise<ScreeningEviden
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!parsing) return { problem: "The primary resume hasn't been parsed yet. Parse it with AI first." };
+  if (!parsing) {
+    return { problem: resumeId ? "The resume submitted with this application hasn't been parsed yet. Parse it with AI first." : "The primary resume hasn't been parsed yet. Parse it with AI first." };
+  }
 
   const review = (Array.isArray(parsing.review) ? parsing.review[0] : parsing.review) as { review_status: string; approved_data: unknown } | null;
   if (review?.review_status === "rejected") {
@@ -129,7 +135,13 @@ function jobBrief(j: JobScreeningConfig) {
 }
 
 /** Runs one screening and stores it as a new, immutable history record. */
-export async function runScreening(candidateId: string, jobId: string): Promise<MutationResult<{ screening_id: string; status: string }>> {
+export async function runScreening(
+  candidateId: string,
+  jobId: string,
+  resumeId?: string | null,
+  /** HR user who ran it: receives the "screening completed" e-mail. */
+  requestedBy?: string | null,
+): Promise<MutationResult<{ screening_id: string; status: string }>> {
   if (!isAiConfigured()) return fail(503, AI_ERROR_MESSAGE.not_configured);
   const db = getSupabaseAdmin();
 
@@ -141,7 +153,7 @@ export async function runScreening(candidateId: string, jobId: string): Promise<
   const { data: cand } = await db.from("candidates").select("candidate_id").eq("candidate_id", candidateId).maybeSingle();
   if (!cand) return fail(404, "Candidate not found.");
 
-  const evidence = await loadEvidence(candidateId);
+  const evidence = await loadEvidence(candidateId, resumeId);
   if ("problem" in evidence) return fail(422, evidence.problem, "evidence");
 
   const snapshot = { ...job, rules: RULES, evidence_source: evidence.source };
@@ -156,6 +168,7 @@ export async function runScreening(candidateId: string, jobId: string): Promise<
       status: "processing",
       model_name: aiModelName(),
       screening_version: SCREENING_VERSION,
+      requested_by: requestedBy ?? null,
       job_configuration_snapshot: snapshot,
     })
     .select("screening_id")
@@ -209,6 +222,7 @@ export async function runScreening(candidateId: string, jobId: string): Promise<
       })
       .eq("screening_id", screeningId);
     if (error) throw error;
+    queueEmailDispatch(); // HR "screening completed" e-mail queued by the 0007 trigger
     return { ok: true, data: { screening_id: screeningId, status: "completed" } };
   } catch (err) {
     const message =

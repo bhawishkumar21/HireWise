@@ -206,15 +206,30 @@ export async function replaceResume(client: SupabaseClient, candidateId: string,
   const created = await uploadResume(client, candidateId, file, old.data.is_primary);
   if (!created.ok) return created;
 
+  // A version submitted with an application is kept (the FK is RESTRICT) so
+  // HR always sees what was sent; the new upload simply becomes the current one.
+  if (await isAttachedToApplication(candidateId, resumeId)) return created;
+
   const { error } = await client.from("candidate_resumes").delete().eq("resume_id", resumeId).eq("candidate_id", candidateId);
   if (error) return dbFail(error);
   await client.storage.from(RESUME_BUCKET).remove([old.data.storage_path]);
   return created;
 }
 
+async function isAttachedToApplication(candidateId: string, resumeId: string) {
+  const { count } = await getSupabaseAdmin()
+    .from("applications")
+    .select("application_id", { count: "exact", head: true })
+    .eq("candidate_id", candidateId)
+    .eq("resume_id", resumeId);
+  return (count ?? 0) > 0;
+}
+
 export async function deleteResume(client: SupabaseClient, candidateId: string, resumeId: string): Promise<Result<{ resume_id: string }>> {
   const old = await loadResume(client, candidateId, resumeId);
   if (!old.ok) return old;
+  if (await isAttachedToApplication(candidateId, resumeId))
+    return fail(409, "This resume was submitted with an application, so it is kept as part of that record. Upload a new resume instead.");
   // Row first (the trigger promotes the next primary), then the file.
   const { error } = await client.from("candidate_resumes").delete().eq("resume_id", resumeId).eq("candidate_id", candidateId);
   if (error) return dbFail(error);

@@ -2,9 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Keeps the Supabase session cookie fresh for candidate-facing routes.
- * This is not an authorization check — pages and route handlers verify the
- * user themselves (lib/auth.ts) and the database enforces RLS.
+ * 1. Keeps the Supabase session cookie fresh.
+ * 2. Gates the HR workspace: /hr pages need a signed-in user whose profile
+ *    role is hr/admin; everyone else goes to /hr-sign-in.
+ * Route handlers and data loaders verify access themselves as well
+ * (lib/hr-auth.ts), and the database enforces RLS.
  */
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -23,11 +25,38 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Refreshes an expired access token using the refresh token, if needed.
-  await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
+  const path = request.nextUrl.pathname;
+
+  if (path === "/hr" || path.startsWith("/hr/")) {
+    const deny = (error?: string) => {
+      const to = new URL("/hr-sign-in", request.url);
+      to.searchParams.set("next", path);
+      if (error) to.searchParams.set("error", error);
+      const redirect = NextResponse.redirect(to);
+      for (const c of response.cookies.getAll()) redirect.cookies.set(c);
+      return redirect;
+    };
+    if (!data.user) return deny();
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+    if (profile?.role !== "hr" && profile?.role !== "admin") return deny("forbidden");
+  }
+
+  // Interviewer workspace: signed-in users only. Whether the account is an
+  // (active) interviewer is decided per request by claim_interviewer_account().
+  if (path === "/interviewer" || path.startsWith("/interviewer/")) {
+    if (!data.user) {
+      const to = new URL("/interviewer-sign-in", request.url);
+      to.searchParams.set("next", path);
+      const redirect = NextResponse.redirect(to);
+      for (const c of response.cookies.getAll()) redirect.cookies.set(c);
+      return redirect;
+    }
+  }
+
   return response;
 }
 
 export const config = {
-  matcher: ["/portal/:path*", "/api/me/:path*", "/api/auth/:path*", "/auth/:path*"],
+  matcher: ["/hr", "/hr/:path*", "/interviewer", "/interviewer/:path*", "/portal/:path*", "/api/:path*", "/auth/:path*", "/hr-sign-in", "/interviewer-sign-in"],
 };

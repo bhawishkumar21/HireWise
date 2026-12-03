@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
 import { getCandidateSession } from "@/lib/auth";
+import { requireHrApi } from "@/lib/hr-auth";
 import { isUuid } from "@/lib/list-params";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { fieldErrorsOf } from "@/lib/validation";
@@ -23,6 +24,8 @@ export interface Scope {
 }
 
 export async function hrScope(candidateId: string): Promise<Scope | Response> {
+  const actor = await requireHrApi();
+  if (actor instanceof Response) return actor;
   if (!isUuid(candidateId)) return jsonError(404, "Candidate not found.");
   return { client: getSupabaseAdmin(), candidateId, actor: "hr" };
 }

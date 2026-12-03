@@ -39,7 +39,16 @@ export const APPLICATION_SORT_OPTIONS = [
 ] as const;
 export type ApplicationSort = (typeof APPLICATION_SORT_OPTIONS)[number]["value"];
 
-export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = ["submitted", "pending_hr", "approved", "scheduled", "rejected"];
+export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = [
+  "applied",
+  "screening",
+  "under_review",
+  "shortlisted",
+  "interview_scheduled",
+  "interview_completed",
+  "selected",
+  "rejected",
+];
 
 export function formatExperience(min: number, max: number | null): string {
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));

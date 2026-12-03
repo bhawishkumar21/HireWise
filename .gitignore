@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Phase 7 e-mail template previews (npm run email:preview)
+/email-previews/
+# n8n credentials with real secrets (see n8n/README.md)
+/n8n/credentials.local.json

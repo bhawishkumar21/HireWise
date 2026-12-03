@@ -130,7 +130,7 @@ export default function LandingPage() {
               <ButtonLink href="/hr/dashboard" size="lg">
                 Open HR workspace <ArrowRight className="size-4" aria-hidden />
               </ButtonLink>
-              <ButtonLink href="/portal/apply" size="lg" variant="secondary">
+              <ButtonLink href="/portal/jobs" size="lg" variant="secondary">
                 Browse open roles
               </ButtonLink>
             </div>
@@ -226,7 +226,7 @@ export default function LandingPage() {
               "Email updates the moment a decision is made",
               "Track applications and interviews in one place",
             ]}
-            cta={{ href: "/portal/apply", label: "Browse open roles" }}
+            cta={{ href: "/portal/jobs", label: "Browse open roles" }}
             icon={FileUser}
           />
         </div>
@@ -250,7 +250,7 @@ export default function LandingPage() {
               Open HR workspace <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
             <ButtonLink
-              href="/portal/apply"
+              href="/portal/jobs"
               size="lg"
               variant="ghost"
               className="border border-brand-fg/30 text-brand-fg hover:bg-brand-fg/10 hover:text-brand-fg"

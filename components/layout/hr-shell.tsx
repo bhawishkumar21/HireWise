@@ -6,27 +6,36 @@ import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { findHrItem, HR_NAV } from "@/lib/navigation";
+import { findHrItem, HR_NAV, INTERVIEWER_NAV, type NavSection } from "@/lib/navigation";
 import { MobileDrawer } from "./mobile-drawer";
 import { NavLink } from "./nav-link";
 
+type Workspace = "hr" | "interviewer";
+
+const WORKSPACES: Record<Workspace, { nav: NavSection[]; home: string; context: string; label: string; footer: boolean }> = {
+  hr: { nav: HR_NAV, home: "/hr/dashboard", context: "HR", label: "HR workspace", footer: true },
+  interviewer: { nav: INTERVIEWER_NAV, home: "/interviewer/interviews", context: "Interviews", label: "Interviewer workspace", footer: false },
+};
+
 /**
- * HR workspace chrome: fixed sidebar on desktop (lg+), off-canvas drawer on
- * tablet and mobile, and a slim top bar with breadcrumb and utilities.
+ * Workspace chrome (HR and interviewer): fixed sidebar on desktop (lg+),
+ * off-canvas drawer on tablet and mobile, and a slim top bar with breadcrumb
+ * and utilities.
  */
-export function HrShell({ children }: { children: ReactNode }) {
+export function HrShell({ children, account, workspace = "hr" }: { children: ReactNode; account?: ReactNode; workspace?: Workspace }) {
+  const ws = WORKSPACES[workspace];
   return (
     <div className="min-h-dvh lg:pl-68">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center px-5">
-          <Logo href="/hr/dashboard" context="HR" />
+          <Logo href={ws.home} context={ws.context} />
         </div>
-        <SidebarNav />
-        <SidebarFooter />
+        <SidebarNav nav={ws.nav} label={ws.label} />
+        {ws.footer && <SidebarFooter />}
       </aside>
 
       <div className="flex min-h-dvh flex-col">
-        <Topbar />
+        <Topbar account={account} workspace={workspace} />
         <main id="main" className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
           <div className="mx-auto w-full max-w-7xl">{children}</div>
         </main>
@@ -35,10 +44,10 @@ export function HrShell({ children }: { children: ReactNode }) {
   );
 }
 
-function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarNav({ onNavigate, nav, label }: { onNavigate?: () => void; nav: NavSection[]; label: string }) {
   return (
-    <nav aria-label="HR workspace" className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
-      {HR_NAV.map((section) => (
+    <nav aria-label={label} className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+      {nav.map((section) => (
         <div key={section.title}>
           <p className="mb-1.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-fg-subtle uppercase">
             {section.title}
@@ -60,7 +69,7 @@ function SidebarFooter() {
   return (
     <div className="border-t border-line p-3">
       <Link
-        href="/portal/apply"
+        href="/portal/jobs"
         className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
       >
         Candidate portal
@@ -71,8 +80,8 @@ function SidebarFooter() {
 }
 
 /** Breadcrumb tail; reads the URL, so it streams in on dynamic routes. */
-function CurrentSection() {
-  const current = findHrItem(usePathname());
+function CurrentSection({ nav }: { nav: NavSection[] }) {
+  const current = findHrItem(usePathname(), nav);
   if (!current) return null;
   return (
     <>
@@ -82,46 +91,44 @@ function CurrentSection() {
   );
 }
 
-function Topbar() {
+function Topbar({ account, workspace }: { account?: ReactNode; workspace: Workspace }) {
+  const ws = WORKSPACES[workspace];
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
-      <MobileDrawer label="HR navigation" className="-ml-1 lg:hidden">
+      <MobileDrawer label={`${ws.label} navigation`} className="-ml-1 lg:hidden">
         {(close) => (
           <>
             <div className="mb-2 px-2">
-              <Logo href="/hr/dashboard" context="HR" />
+              <Logo href={ws.home} context={ws.context} />
             </div>
-            <SidebarNav onNavigate={close} />
-            <Link
-              href="/portal/apply"
-              onClick={close}
-              className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted hover:bg-subtle hover:text-fg"
-            >
-              Candidate portal <ArrowUpRight className="ml-auto size-4" aria-hidden />
-            </Link>
+            <SidebarNav onNavigate={close} nav={ws.nav} label={ws.label} />
+            {ws.footer && (
+              <Link
+                href="/portal/jobs"
+                onClick={close}
+                className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted hover:bg-subtle hover:text-fg"
+              >
+                Candidate portal <ArrowUpRight className="ml-auto size-4" aria-hidden />
+              </Link>
+            )}
           </>
         )}
       </MobileDrawer>
 
       <div className="lg:hidden">
-        <Logo href="/hr/dashboard" />
+        <Logo href={ws.home} />
       </div>
 
       <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-sm lg:flex">
-        <span className="text-fg-subtle">HR workspace</span>
+        <span className="text-fg-subtle">{ws.label}</span>
         <Suspense fallback={null}>
-          <CurrentSection />
+          <CurrentSection nav={ws.nav} />
         </Suspense>
       </nav>
 
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
-        <span className="ml-1 hidden items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-xs font-semibold text-fg-muted sm:inline-flex">
-          <span className="inline-flex size-6 items-center justify-center rounded-full bg-brand text-[0.625rem] font-bold text-brand-fg">
-            HR
-          </span>
-          HR workspace
-        </span>
+        {account}
       </div>
     </header>
   );

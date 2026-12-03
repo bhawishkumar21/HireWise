@@ -1,3 +1,4 @@
+import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import { z } from "zod";
 import { jsonError, postgresErrorResponse } from "@/lib/api";
 import { APPLY_SECTIONS, buildApplyRows } from "@/lib/ai/apply-parsed";
@@ -21,6 +22,8 @@ const bodySchema = z.discriminatedUnion("decision", [
  * Approval applies ONLY the chosen sections, atomically, skipping duplicates.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/ai/parsing/[parsingId]/review">) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const { parsingId } = await ctx.params;
   let json: unknown;
   try {

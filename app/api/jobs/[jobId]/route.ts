@@ -1,3 +1,4 @@
+import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
 import { deleteJob, updateJob } from "@/lib/mutations/jobs";
@@ -6,6 +7,8 @@ import { fieldErrorsOf, updateJobSchema } from "@/lib/validation";
 
 /** GET /api/jobs/:jobId — full job record. */
 export async function GET(_request: NextRequest, ctx: RouteContext<"/api/jobs/[jobId]">) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const { jobId } = await ctx.params;
   try {
     const job = await getJob(jobId);
@@ -18,6 +21,8 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/jobs/[j
 
 /** PATCH /api/jobs/:jobId — replace the editable fields (status changes use /status). */
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/jobs/[jobId]">) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const { jobId } = await ctx.params;
   let json: unknown;
   try {
@@ -38,6 +43,8 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/jobs/[
 
 /** DELETE /api/jobs/:jobId — drafts without applications only. */
 export async function DELETE(_request: NextRequest, ctx: RouteContext<"/api/jobs/[jobId]">) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const { jobId } = await ctx.params;
   const result = await deleteJob(jobId);
   if (!result.ok) return mutationErrorResponse(result, "jobs:delete");

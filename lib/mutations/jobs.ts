@@ -49,9 +49,8 @@ async function loadState(jobId: string): Promise<MutationResult<JobState & { app
   return { ok: true, data: { ...(jobRes.data as JobState), applications: countRes.count ?? 0 } };
 }
 
-export async function createJob(input: CreateJobInput): Promise<MutationResult<{ job_id: string }>> {
-  // created_by stays null until HR authentication exists.
-  const { data, error } = await getSupabaseAdmin().from("jobs").insert(input).select("job_id").single();
+export async function createJob(input: CreateJobInput, actorId: string): Promise<MutationResult<{ job_id: string }>> {
+  const { data, error } = await getSupabaseAdmin().from("jobs").insert({ ...input, created_by: actorId }).select("job_id").single();
   if (error) return dbFail(error);
   return { ok: true, data: { job_id: data.job_id as string } };
 }

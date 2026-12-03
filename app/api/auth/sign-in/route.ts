@@ -3,7 +3,12 @@ import { signInSchema } from "@/lib/candidates/validation";
 import { createUserClient } from "@/lib/supabase/user";
 import { fieldErrorsOf } from "@/lib/validation";
 
-/** POST /api/auth/sign-in { email, password } — sets the session cookie. */
+/**
+ * POST /api/auth/sign-in { email, password } — sets the session cookie and
+ * returns the account role so the form can send each role to its own area.
+ * The role is only a routing hint: every HR page and API re-checks it on the
+ * server (proxy.ts, lib/hr-auth.ts) and the database enforces RLS.
+ */
 export async function POST(request: Request) {
   let json: unknown;
   try {
@@ -15,7 +20,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return jsonError(422, "Please fix the highlighted fields.", fieldErrorsOf(parsed.error));
 
   const supabase = await createUserClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     if (error.code === "email_not_confirmed") {
       return jsonError(403, "Please confirm your email address first — check your inbox for the link.");
@@ -24,5 +29,7 @@ export async function POST(request: Request) {
     // Same message for unknown email and wrong password (no account enumeration).
     return jsonError(401, "Incorrect email or password.");
   }
-  return Response.json({ ok: true });
+  // RLS: a user can read only their own profile.
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  return Response.json({ ok: true, role: (profile?.role as string | undefined) ?? "candidate" });
 }

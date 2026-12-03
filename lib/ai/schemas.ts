@@ -118,20 +118,48 @@ export type ScreeningAssessment = z.infer<typeof screeningAssessmentSchema>;
 
 /* ---------- JSON Schema for Gemini ---------- */
 
-/** Zod → JSON Schema, minus keywords the Gemini schema subset doesn't need. */
+/**
+ * Zod → JSON Schema for Gemini's constrained decoding.
+ *
+ * Keeps every field, type, enum, required key and nullability. Size and range
+ * limits (maxLength, maxItems, minimum, …) are NOT sent as constraints: Gemini
+ * compiles each into decoding states and rejects schemas like these with
+ * "too many states for serving". They are passed as plain-text hints in
+ * `description` instead, and the reply is still validated against the full
+ * Zod schema (every limit enforced) before anything is stored.
+ */
 export function toGeminiSchema(schema: z.ZodType): unknown {
   const json = z.toJSONSchema(schema, { target: "draft-2020-12" });
   return strip(json);
 }
 
+const DROPPED_KEYWORDS = new Set(["$schema", "additionalProperties", "pattern", "format"]);
+const LIMIT_HINTS: Record<string, (v: unknown) => string> = {
+  maxLength: (v) => `at most ${v} characters`,
+  minLength: (v) => `at least ${v} characters`,
+  maxItems: (v) => `at most ${v} items`,
+  minItems: (v) => `at least ${v} items`,
+  minimum: (v) => `minimum ${v}`,
+  maximum: (v) => `maximum ${v}`,
+  exclusiveMinimum: (v) => `greater than ${v}`,
+  exclusiveMaximum: (v) => `less than ${v}`,
+};
+
 function strip(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(strip);
   if (node && typeof node === "object") {
     const out: Record<string, unknown> = {};
+    const hints: string[] = [];
     for (const [k, v] of Object.entries(node)) {
-      if (k === "$schema" || k === "additionalProperties") continue;
+      if (DROPPED_KEYWORDS.has(k)) continue;
+      const hint = LIMIT_HINTS[k];
+      if (hint) {
+        hints.push(hint(v));
+        continue;
+      }
       out[k] = strip(v);
     }
+    if (hints.length) out.description = [out.description, hints.join(", ")].filter(Boolean).join("; ");
     return out;
   }
   return node;

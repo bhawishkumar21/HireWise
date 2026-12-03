@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { env } from "@/lib/env";
 
 /**
@@ -10,6 +11,11 @@ import { env } from "@/lib/env";
  * only ever reach their own rows and storage objects.
  */
 export async function createUserClient(): Promise<SupabaseClient> {
+  // Supabase Auth reads the clock (Date.now) to check session expiry. With
+  // Cache Components + partial prefetching, a subtree that only reads cookies
+  // can still be prerendered, which rejects the clock read. connection() keeps
+  // every session-dependent render at request time (no-op in route handlers).
+  await connection();
   const cookieStore = await cookies();
   return createServerClient(env.supabaseUrl(), env.supabaseAnonKey(), {
     cookies: {

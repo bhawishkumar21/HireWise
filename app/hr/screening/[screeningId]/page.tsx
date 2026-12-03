@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -27,6 +28,7 @@ export default function ScreeningResultPage({ params }: PageProps<"/hr/screening
 
 async function Result({ params }: Pick<PageProps<"/hr/screening/[screeningId]">, "params">) {
   await connection();
+  await requireHrPage();
   const { screeningId } = await params;
   const data = await getScreening(screeningId).catch((err: unknown) => err as Error);
   if (data instanceof Error) {

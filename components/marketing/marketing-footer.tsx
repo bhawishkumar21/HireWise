@@ -13,7 +13,7 @@ const COLUMNS = [
     title: "Workspaces",
     links: [
       { href: "/hr/dashboard", label: "HR workspace" },
-      { href: "/portal/apply", label: "Candidate portal" },
+      { href: "/portal/jobs", label: "Candidate portal" },
     ],
   },
   {

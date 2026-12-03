@@ -1,3 +1,4 @@
+import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
 import { createCandidate } from "@/lib/candidates/mutations";
@@ -10,6 +11,8 @@ import { fieldErrorsOf } from "@/lib/validation";
  * HR list of candidates (same filters as the Candidates page).
  */
 export async function GET(request: NextRequest) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const params = parseCandidateListParams(Object.fromEntries(request.nextUrl.searchParams));
   try {
     return Response.json(await listCandidatesPage(params));
@@ -21,6 +24,8 @@ export async function GET(request: NextRequest) {
 
 /** POST /api/candidates — HR creates a candidate profile (personal info + summary). */
 export async function POST(request: Request) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   let json: unknown;
   try {
     json = await request.json();

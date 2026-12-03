@@ -50,8 +50,8 @@ export const HR_NAV: NavSection[] = [
   {
     title: "Hiring",
     items: [
-      { label: "Pipeline", href: "/hr/pipeline", icon: SquareKanban, status: "planned" },
-      { label: "Interviews", href: "/hr/interviews", icon: CalendarClock, status: "planned" },
+      { label: "Pipeline", href: "/hr/pipeline", icon: SquareKanban, status: "live" },
+      { label: "Interviews", href: "/hr/interviews", icon: CalendarClock, status: "live" },
     ],
   },
   {
@@ -60,7 +60,10 @@ export const HR_NAV: NavSection[] = [
   },
   {
     title: "Administration",
-    items: [{ label: "Settings", href: "/hr/settings", icon: Settings, status: "planned" }],
+    items: [
+      { label: "Notifications", href: "/hr/notifications", icon: Bell, status: "live" },
+      { label: "Settings", href: "/hr/settings", icon: Settings, status: "planned" },
+    ],
   },
 ];
 
@@ -68,9 +71,17 @@ export const CANDIDATE_NAV: NavItem[] = [
   { label: "Dashboard", href: "/portal/dashboard", icon: LayoutDashboard, status: "live" },
   { label: "My Profile", href: "/portal/profile", icon: UserRound, status: "live" },
   { label: "My Resume", href: "/portal/resume", icon: FileUser, status: "live" },
-  { label: "Browse Jobs", href: "/portal/jobs", icon: Search, status: "planned" },
-  { label: "My Applications", href: "/portal/applications", icon: ClipboardList, status: "planned" },
-  { label: "Interviews", href: "/portal/interviews", icon: CalendarClock, status: "planned" },
+  { label: "Browse Jobs", href: "/portal/jobs", icon: Search, status: "live" },
+  { label: "My Applications", href: "/portal/applications", icon: ClipboardList, status: "live" },
+  { label: "My Interviews", href: "/portal/interviews", icon: CalendarClock, status: "live" },
+];
+
+/** Interviewer workspace: assigned interviews only (no HR modules). */
+export const INTERVIEWER_NAV: NavSection[] = [
+  {
+    title: "Interviews",
+    items: [{ label: "My interviews", href: "/interviewer/interviews", icon: CalendarClock, status: "live" }],
+  },
 ];
 
 export const CANDIDATE_NOTIFICATIONS: NavItem = {
@@ -84,6 +95,6 @@ export function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function findHrItem(pathname: string): NavItem | undefined {
-  return HR_NAV.flatMap((s) => s.items).find((i) => isActive(pathname, i.href));
+export function findHrItem(pathname: string, nav: NavSection[] = HR_NAV): NavItem | undefined {
+  return nav.flatMap((s) => s.items).find((i) => isActive(pathname, i.href));
 }

@@ -7,8 +7,13 @@ import { formatExperience } from "@/lib/labels";
 import type { Job } from "@/lib/types";
 import { todayUTC } from "@/lib/validation";
 
+export type JobContentFields = Pick<
+  Job,
+  "summary" | "description" | "responsibilities" | "required_qualifications" | "preferred_qualifications" | "required_skills" | "optional_skills"
+>;
+
 /** Main column: description, responsibilities, qualifications, skills. */
-export function JobContent({ job }: { job: Job }) {
+export function JobContent({ job, skillsNote = "Used to match and screen candidates." }: { job: JobContentFields; skillsNote?: string }) {
   return (
     <div className="flex flex-col gap-6">
       <Card as="section" aria-label="Summary">
@@ -37,7 +42,7 @@ export function JobContent({ job }: { job: Job }) {
       </Card>
 
       <Card as="section" aria-label="Skills">
-        <CardHeader title="Skills" description="Used to match and screen candidates." />
+        <CardHeader title="Skills" description={skillsNote} />
         <CardBody className="grid gap-6 md:grid-cols-2">
           <Subsection title={`Required (${job.required_skills.length})`}>
             <SkillChips skills={job.required_skills} required />

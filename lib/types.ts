@@ -1,11 +1,14 @@
 /* Domain types shared by server and client code. Mirrors supabase/migrations/*.sql. */
 
 export const APPLICATION_STATUSES = [
-  "submitted",
-  "pending_hr",
-  "approved",
+  "applied",
+  "screening",
+  "under_review",
+  "shortlisted",
+  "interview_scheduled",
+  "interview_completed",
+  "selected",
   "rejected",
-  "scheduled",
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
@@ -126,11 +129,12 @@ export interface DashboardSummary {
   rejected_candidates: number;
   scheduled_interviews: number;
   status_counts: Partial<Record<ApplicationStatus, number>>;
-  funnel: { applied: number; screened: number; shortlisted: number; interviewing: number };
+  funnel: { applied: number; reviewed: number; shortlisted: number; interviewed: number; selected: number };
 }
 
 export interface RecentApplication {
   application_id: string;
+  candidate_id: string;
   candidate_code: string;
   full_name: string;
   email: string;
@@ -142,16 +146,6 @@ export interface RecentApplication {
   status: ApplicationStatus;
   ai_overall_score: number | null;
   min_passing_score: number;
-}
-
-export interface UpcomingInterview {
-  application_id: string;
-  full_name: string;
-  job_title: string;
-  interview_start: string;
-  interview_end: string;
-  interviewer_name: string | null;
-  interview_mode: InterviewMode | null;
 }
 
 /** Lightweight job shape for the public application form. */
@@ -245,19 +239,6 @@ export interface DashboardData {
 export interface ApiError {
   error: string;
   fieldErrors?: Record<string, string[] | undefined>;
-}
-
-export type NotificationResult = "sent" | "failed" | "skipped";
-
-export interface ApplyResponse {
-  application_id: string;
-  notification: NotificationResult;
-}
-
-export interface DecisionResponse {
-  application_id: string;
-  status: ApplicationStatus;
-  notification: NotificationResult;
 }
 
 export interface CreateJobResponse {

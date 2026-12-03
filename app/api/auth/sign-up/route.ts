@@ -30,9 +30,14 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    // Status and code only — never the email address or password.
+    console.warn("[auth:sign-up]", error.status, error.code ?? error.name);
     if (error.code === "weak_password") return jsonError(422, error.message, { password: [error.message] });
+    // Supabase's email-sending quota (sign-up sends the confirmation email). No account is created.
+    if (error.code === "over_email_send_rate_limit") {
+      return jsonError(429, "We couldn't send your confirmation email right now because our email limit has been reached. No account was created — please try again later.");
+    }
     if (error.status === 429) return jsonError(429, "Too many sign-up attempts. Please wait a few minutes and try again.");
-    console.error("[auth:sign-up]", error.code, error.message);
     return jsonError(400, "We couldn't create your account. Please check your details and try again.");
   }
   // With confirmation on, an existing email returns a user with no identities

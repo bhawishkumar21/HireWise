@@ -8,7 +8,16 @@ import { ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 
 /** Header account area. Props come from the server (session already verified). */
-export function AccountMenu({ user }: { user: { name: string; email: string } | null }) {
+export function AccountMenu({
+  user,
+  signOutTo = "/portal/sign-in",
+  subtitle,
+}: {
+  user: { name: string; email: string } | null;
+  signOutTo?: string;
+  /** Small label under the name, e.g. the HR role. */
+  subtitle?: string;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -31,7 +40,7 @@ export function AccountMenu({ user }: { user: { name: string; email: string } | 
     await fetch("/api/auth/sign-out", { method: "POST" }).catch(() => {});
     setBusy(false);
     toast.info("Signed out");
-    router.push("/portal/sign-in");
+    router.push(signOutTo);
     router.refresh();
   }
 
@@ -39,7 +48,10 @@ export function AccountMenu({ user }: { user: { name: string; email: string } | 
     <div className="flex items-center gap-1">
       <span className="hidden items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 sm:inline-flex" title={user.email}>
         <Avatar name={user.name || user.email} size="sm" className="size-6 text-[0.625rem]" />
-        <span className="max-w-[9rem] truncate text-xs font-semibold text-fg-muted">{user.name || user.email}</span>
+        <span className="flex flex-col leading-tight">
+          <span className="max-w-[9rem] truncate text-xs font-semibold text-fg-muted">{user.name || user.email}</span>
+          {subtitle && <span className="text-[0.625rem] font-semibold tracking-wide text-fg-subtle uppercase">{subtitle}</span>}
+        </span>
       </span>
       <button
         type="button"

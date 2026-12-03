@@ -60,7 +60,7 @@ export function RecentApplications({ data, query, filtered }: RecentApplications
               title="No applications yet"
               description="Applications submitted through the candidate portal appear here."
               action={
-                <ButtonLink href="/portal/apply" variant="secondary" size="sm">
+                <ButtonLink href="/portal/jobs" variant="secondary" size="sm">
                   Open candidate portal
                 </ButtonLink>
               }
@@ -130,7 +130,7 @@ export function RecentApplications({ data, query, filtered }: RecentApplications
   );
 }
 
-/** Read-only summary. Full candidate profiles come with Candidate Management. */
+/** Read-only summary with links to the full application and profile. */
 function CandidateQuickView({ application: a, onClose }: { application: RecentApplication; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title="Candidate" description="Read-only summary of this application.">
@@ -167,7 +167,14 @@ function CandidateQuickView({ application: a, onClose }: { application: RecentAp
             {a.ai_overall_score === null ? <span className="text-fg-subtle">Not scored yet</span> : `${Math.round(a.ai_overall_score)}% (pass ≥ ${a.min_passing_score}%)`}
           </Item>
         </dl>
-        <p className="text-xs text-fg-subtle">Full candidate profiles, resumes and actions arrive with Candidate Management.</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <ButtonLink href={`/hr/candidates/${a.candidate_id}`} variant="secondary" size="sm">
+            Candidate profile
+          </ButtonLink>
+          <ButtonLink href={`/hr/applications/${a.application_id}`} size="sm">
+            Open application
+          </ButtonLink>
+        </div>
       </div>
     </Modal>
   );

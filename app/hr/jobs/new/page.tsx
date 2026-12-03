@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -23,6 +24,7 @@ export default function NewJobPage() {
 
 async function NewJobForm() {
   await connection();
+  await requireHrPage();
   const departments = await listDepartments().catch((err: unknown) => err as Error);
   if (departments instanceof Error) {
     console.error(departments);

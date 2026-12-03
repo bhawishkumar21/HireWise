@@ -32,7 +32,7 @@ export function MarketingHeader() {
           <ThemeToggle />
           {/* Wrapper handles visibility: buttonStyles() sets its own display. */}
           <div className="hidden items-center gap-2 sm:flex">
-            <ButtonLink href="/portal/apply" variant="ghost" size="sm">
+            <ButtonLink href="/portal/jobs" variant="ghost" size="sm">
               Browse jobs
             </ButtonLink>
             <ButtonLink href="/hr/dashboard" size="sm">
@@ -56,7 +56,7 @@ export function MarketingHeader() {
                   <ButtonLink href="/hr/dashboard" onClick={close}>
                     Open HR workspace
                   </ButtonLink>
-                  <ButtonLink href="/portal/apply" variant="secondary" onClick={close}>
+                  <ButtonLink href="/portal/jobs" variant="secondary" onClick={close}>
                     Browse jobs
                   </ButtonLink>
                 </div>

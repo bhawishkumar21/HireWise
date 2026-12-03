@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import { BriefcaseBusiness, Plus, SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -50,6 +51,7 @@ export default function JobsPage({ searchParams }: PageProps<"/hr/jobs">) {
 
 async function StatsSection() {
   await connection();
+  await requireHrPage();
   const stats = await getJobStats().catch((err: unknown) => err as Error);
   if (stats instanceof Error) {
     console.error(stats);
@@ -60,6 +62,7 @@ async function StatsSection() {
 
 async function JobsListSection({ searchParams }: { searchParams: PageProps<"/hr/jobs">["searchParams"] }) {
   await connection();
+  await requireHrPage();
   const params = parseJobListParams(await searchParams);
   const result = await Promise.all([listJobsPage(params), getJobFilterOptions()]).catch((err: unknown) => err as Error);
   if (result instanceof Error) {

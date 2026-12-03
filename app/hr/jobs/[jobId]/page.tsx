@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import { Globe, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -29,6 +30,7 @@ export default function JobDetailsPage({ params }: PageProps<"/hr/jobs/[jobId]">
 
 async function JobDetails({ params }: Pick<PageProps<"/hr/jobs/[jobId]">, "params">) {
   await connection();
+  await requireHrPage();
   const { jobId } = await params;
   const job = await getJob(jobId).catch((err: unknown) => err as Error);
   if (job instanceof Error) {

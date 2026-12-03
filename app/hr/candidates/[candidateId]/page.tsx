@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import { KeyRound, Link2Off } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -33,6 +34,7 @@ export default function CandidateProfilePage({ params, searchParams }: PageProps
 
 async function Profile({ params, searchParams }: Pick<PageProps<"/hr/candidates/[candidateId]">, "params" | "searchParams">) {
   await connection();
+  await requireHrPage();
   const [{ candidateId }, sp] = await Promise.all([params, searchParams]);
   const profile = await getCandidateProfile(getSupabaseAdmin(), candidateId).catch((err: unknown) => err as Error);
   if (profile instanceof Error) {

@@ -23,9 +23,7 @@ export const env = {
   supabaseUrl: () => required("NEXT_PUBLIC_SUPABASE_URL"),
   supabaseAnonKey: () => required("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
   supabaseServiceRoleKey: () => required("SUPABASE_SERVICE_ROLE_KEY"),
-  n8nParseResumeWebhook: () => optional("N8N_WEBHOOK_PARSE_RESUME"),
-  n8nHrDecisionWebhook: () => optional("N8N_WEBHOOK_HR_DECISION"),
-  n8nWebhookSecret: () => optional("N8N_WEBHOOK_SECRET"),
+  // n8n / e-mail settings: lib/notifications/config.ts
   geminiApiKey: () => optional("GEMINI_API_KEY"),
   /** Overridable without code changes, e.g. when Google retires a model. */
   geminiModel: () => optional("GEMINI_MODEL") ?? "gemini-3.5-flash",

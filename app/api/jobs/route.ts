@@ -1,3 +1,4 @@
+import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
 import { createJob } from "@/lib/mutations/jobs";
@@ -10,6 +11,8 @@ import { createJobSchema, fieldErrorsOf } from "@/lib/validation";
  * Paginated job list (same filters as the HR jobs page).
  */
 export async function GET(request: NextRequest) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   const params = parseJobListParams(Object.fromEntries(request.nextUrl.searchParams));
   try {
     return Response.json(await listJobsPage(params));
@@ -24,6 +27,8 @@ export async function GET(request: NextRequest) {
  * Body: see createJobSchema in lib/validation.ts.
  */
 export async function POST(request: Request) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   let json: unknown;
   try {
     json = await request.json();
@@ -36,7 +41,7 @@ export async function POST(request: Request) {
     return jsonError(422, "Please fix the highlighted fields.", fieldErrorsOf(parsed.error));
   }
 
-  const result = await createJob(parsed.data);
+  const result = await createJob(parsed.data, actor.id);
   if (!result.ok) return mutationErrorResponse(result, "jobs:create");
 
   const body: CreateJobResponse = { job_id: result.data.job_id };

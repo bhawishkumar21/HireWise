@@ -1,3 +1,4 @@
+import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import { z } from "zod";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
 import { parseResume } from "@/lib/ai/resume-parser";
@@ -12,6 +13,8 @@ const bodySchema = z.object({ resume_id: z.uuid(), force: z.boolean().default(fa
  * to the profile here.
  */
 export async function POST(request: Request) {
+  const actor = await requireHrApi();
+  if (isResponse(actor)) return actor;
   let json: unknown;
   try {
     json = await request.json();

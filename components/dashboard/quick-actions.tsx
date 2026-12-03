@@ -13,10 +13,10 @@ interface QuickAction {
 const ACTIONS: QuickAction[] = [
   { label: "Create a job", description: "Draft or publish a new opening", icon: Plus, href: "/hr/jobs/new" },
   { label: "Manage jobs", description: "Edit, publish, close or archive", icon: BriefcaseBusiness, href: "/hr/jobs" },
-  { label: "Open candidate portal", description: "See what applicants see", icon: ArrowUpRight, href: "/portal/apply" },
-  { label: "Review candidates", description: "Candidate management", icon: ListFilter },
-  { label: "Run AI screening", description: "Screen resumes with Gemini", icon: ScanSearch },
-  { label: "Schedule interview", description: "Book interviewer slots", icon: CalendarPlus },
+  { label: "Open candidate portal", description: "See what applicants see", icon: ArrowUpRight, href: "/portal/jobs" },
+  { label: "Open the pipeline", description: "Move applications through stages", icon: ListFilter, href: "/hr/pipeline" },
+  { label: "Run AI screening", description: "Advisory job-match scores", icon: ScanSearch, href: "/hr/screening" },
+  { label: "Schedule interview", description: "Book a round and assign interviewers", icon: CalendarPlus, href: "/hr/interviews/new" },
 ];
 
 export function QuickActions() {

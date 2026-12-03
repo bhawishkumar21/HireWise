@@ -1,3 +1,4 @@
+import { requireHrPage } from "@/lib/hr-auth";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -24,6 +25,7 @@ export default function EditJobPage({ params }: PageProps<"/hr/jobs/[jobId]/edit
 
 async function EditJob({ params }: Pick<PageProps<"/hr/jobs/[jobId]/edit">, "params">) {
   await connection();
+  await requireHrPage();
   const { jobId } = await params;
   const result = await Promise.all([getJob(jobId), listDepartments()]).catch((err: unknown) => err as Error);
   if (result instanceof Error) {
