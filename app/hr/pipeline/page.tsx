@@ -28,7 +28,9 @@ type SP = PageProps<"/hr/pipeline">["searchParams"];
 
 export default function PipelinePage({ searchParams }: PageProps<"/hr/pipeline">) {
   return (
-    <div className="flex flex-col gap-6">
+    // Board view on lg+: the page is sized to the viewport (below the top bar and main padding) so the
+    // board fills the rest of the screen and only its columns scroll. The table view keeps normal page flow.
+    <div className="flex flex-col gap-4 lg:has-[[data-pipeline-board]]:h-[calc(100dvh-8rem)] lg:has-[[data-pipeline-board]]:min-h-[34rem]">
       <PageHeader
         title="Recruitment Pipeline"
         description="Drag a candidate to a new stage to update their status. Moving someone to Shortlisted, Selected or Rejected emails them automatically."
@@ -38,8 +40,8 @@ export default function PipelinePage({ searchParams }: PageProps<"/hr/pipeline">
           </Suspense>
         }
       />
-      <Card className="overflow-hidden pt-4">
-        <Suspense fallback={<Skeleton className="mx-5 mb-4 h-9 rounded-lg sm:mx-6" />}>
+      <Card className="shrink-0 overflow-hidden pt-3 [&>div]:pb-3">
+        <Suspense fallback={<Skeleton className="mx-5 mb-3 h-9 rounded-lg sm:mx-6" />}>
           <Filters />
         </Suspense>
       </Card>
@@ -126,7 +128,7 @@ function BoardSkeleton() {
   return (
     <div className="flex gap-3 overflow-hidden">
       {Array.from({ length: 4 }, (_, i) => (
-        <Skeleton key={i} className="h-96 w-72 shrink-0 rounded-2xl" />
+        <Skeleton key={i} className="h-96 w-64 shrink-0 rounded-2xl" />
       ))}
     </div>
   );
