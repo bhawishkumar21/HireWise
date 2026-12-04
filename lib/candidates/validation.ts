@@ -50,6 +50,19 @@ const optionalUrl = z.preprocess(
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** Profile link: "" → null; omitted → left unchanged (undefined). */
+const linkUrl = (label: string) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z
+      .string()
+      .trim()
+      .max(500, { error: `${label} is too long` })
+      .refine((v) => /^https?:\/\/[^\s]+\.[^\s]+/i.test(v), { error: "Enter a full URL starting with https://" })
+      .nullable()
+      .optional(),
+  );
+
 /* ---------- Personal information & summary ---------- */
 
 export const personalInfoSchema = z.object({
@@ -69,6 +82,9 @@ export const personalInfoSchema = z.object({
   ),
   location: text(120, "Location"),
   professional_headline: text(160, "Headline"),
+  linkedin_url: linkUrl("LinkedIn URL"),
+  github_url: linkUrl("GitHub URL"),
+  portfolio_url: linkUrl("Portfolio URL"),
 });
 
 /** HR may also set email (when not linked to an account) and status. */
@@ -131,12 +147,16 @@ export const projectSchema = z.object({
   project_url: optionalUrl,
 });
 
-export const certificationSchema = z.object({
-  certification_name: required(150, "Certification name"),
-  issuing_organization: required(150, "Issuing organization"),
-  issue_date: optionalDate.refine((d) => !d || d <= today(), { error: "Issue date cannot be in the future" }),
-  credential_url: optionalUrl,
-});
+export const certificationSchema = z
+  .object({
+    certification_name: required(150, "Certification name"),
+    issuing_organization: required(150, "Issuing organization"),
+    issue_date: optionalDate.refine((d) => !d || d <= today(), { error: "Issue date cannot be in the future" }),
+    expiry_date: optionalDate.default(null),
+    credential_id: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(120, { error: "Credential ID must be 120 characters or fewer" }).nullable().default(null)),
+    credential_url: optionalUrl,
+  })
+  .refine((c) => !c.issue_date || !c.expiry_date || c.expiry_date >= c.issue_date, { path: ["expiry_date"], error: "Expiry date cannot be before the issue date" });
 
 export const skillSchema = z.object({
   skill_name: z

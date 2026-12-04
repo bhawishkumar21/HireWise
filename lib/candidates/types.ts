@@ -33,6 +33,9 @@ export interface CandidateRecord {
   professional_headline: string;
   professional_summary: string;
   career_objective: string;
+  linkedin_url: string | null;
+  github_url: string | null;
+  portfolio_url: string | null;
   status: CandidateStatus;
   created_at: string;
   updated_at: string;
@@ -82,6 +85,8 @@ export interface CertificationItem {
   certification_name: string;
   issuing_organization: string;
   issue_date: string | null;
+  expiry_date: string | null;
+  credential_id: string | null;
   credential_url: string | null;
   updated_at: string;
 }

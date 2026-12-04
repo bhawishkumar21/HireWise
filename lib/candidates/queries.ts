@@ -25,13 +25,13 @@ export async function getCandidateProfile(client: SupabaseClient, candidateId: s
 
   const [cand, edu, exp, skills, projects, certs, resumes, apps] = await Promise.all([
     client.from("candidates").select(
-      "candidate_id, user_id, full_name, email, phone, location, profile_picture_path, professional_headline, professional_summary, career_objective, status, created_at, updated_at",
+      "candidate_id, user_id, full_name, email, phone, location, profile_picture_path, professional_headline, professional_summary, career_objective, linkedin_url, github_url, portfolio_url, status, created_at, updated_at",
     ).eq("candidate_id", candidateId).maybeSingle(),
     client.from("candidate_education").select("education_id, level, degree, institution, field_of_study, start_date, end_date, grade, updated_at").eq("candidate_id", candidateId).order("end_date", { ascending: false, nullsFirst: true }).order("start_date", { ascending: false }),
     client.from("candidate_experience").select("experience_id, company_name, job_title, employment_type, start_date, end_date, currently_working, description, updated_at").eq("candidate_id", candidateId).order("currently_working", { ascending: false }).order("start_date", { ascending: false }),
     client.from("candidate_skills").select("skill_id, skill_name, category").eq("candidate_id", candidateId).order("created_at"),
     client.from("candidate_projects").select("project_id, project_name, description, technologies, project_url, updated_at").eq("candidate_id", candidateId).order("created_at", { ascending: false }),
-    client.from("candidate_certifications").select("certification_id, certification_name, issuing_organization, issue_date, credential_url, updated_at").eq("candidate_id", candidateId).order("issue_date", { ascending: false, nullsFirst: false }),
+    client.from("candidate_certifications").select("certification_id, certification_name, issuing_organization, issue_date, expiry_date, credential_id, credential_url, updated_at").eq("candidate_id", candidateId).order("issue_date", { ascending: false, nullsFirst: false }),
     client.from("candidate_resumes").select("resume_id, original_file_name, storage_path, file_type, file_size, is_primary, uploaded_at").eq("candidate_id", candidateId).order("is_primary", { ascending: false }).order("uploaded_at", { ascending: false }),
     // Applications are HR data; candidates' RLS returns 0 rows here.
     client.from("applications").select("application_id", { count: "exact", head: true }).eq("candidate_id", candidateId),

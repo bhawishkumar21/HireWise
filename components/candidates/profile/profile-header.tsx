@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Mail, MapPin, Pencil, Phone, Trash2 } from "lucide-react";
+import { Camera, Link2, Mail, MapPin, Pencil, Phone, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +104,22 @@ export function ProfileHeader({ candidate: c, avatarUrl, apiBase, mode, startEdi
                 <MapPin className="size-4 text-fg-subtle" aria-hidden /> {c.location}
               </li>
             )}
+            {(
+              [
+                ["LinkedIn", c.linkedin_url],
+                ["GitHub", c.github_url],
+                ["Portfolio", c.portfolio_url],
+              ] as const
+            ).map(([label, url]) =>
+              url ? (
+                <li key={label} className="inline-flex items-center gap-1.5">
+                  <Link2 className="size-4 text-fg-subtle" aria-hidden />
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="hover:text-brand-ink hover:underline">
+                    {label}
+                  </a>
+                </li>
+              ) : null,
+            )}
           </ul>
           <p className="mt-2 text-xs text-fg-subtle">
             Profile created {formatDateUTC(c.created_at)} · Last updated {formatDateUTC(c.updated_at)}
@@ -146,6 +162,9 @@ interface PersonalForm {
   phone: string;
   location: string;
   professional_headline: string;
+  linkedin_url: string;
+  github_url: string;
+  portfolio_url: string;
   status: CandidateStatus;
 }
 
@@ -166,6 +185,9 @@ function PersonalInfoEditor({
     phone: c.phone ?? "",
     location: c.location,
     professional_headline: c.professional_headline,
+    linkedin_url: c.linkedin_url ?? "",
+    github_url: c.github_url ?? "",
+    portfolio_url: c.portfolio_url ?? "",
     status: c.status,
   };
   const [values, setValues] = useState(initial);
@@ -184,7 +206,15 @@ function PersonalInfoEditor({
     const payload =
       mode === "hr"
         ? values
-        : { full_name: values.full_name, phone: values.phone, location: values.location, professional_headline: values.professional_headline };
+        : {
+            full_name: values.full_name,
+            phone: values.phone,
+            location: values.location,
+            professional_headline: values.professional_headline,
+            linkedin_url: values.linkedin_url,
+            github_url: values.github_url,
+            portfolio_url: values.portfolio_url,
+          };
     const parsed = (mode === "hr" ? hrPersonalInfoSchema : personalInfoSchema).safeParse(payload);
     if (!parsed.success) {
       setErrors(Object.fromEntries(Object.entries(fieldErrorsOf(parsed.error)).map(([k, v]) => [k, v?.[0]])));
@@ -240,6 +270,15 @@ function PersonalInfoEditor({
             placeholder="e.g. Full-stack developer · React & PostgreSQL"
             maxLength={160}
           />
+        </Field>
+        <Field id="p-linkedin" label="LinkedIn" aside="Optional" error={errors.linkedin_url}>
+          <Input id="p-linkedin" type="url" value={values.linkedin_url} onChange={(e) => set("linkedin_url", e.target.value)} placeholder="https://linkedin.com/in/…" aria-invalid={!!errors.linkedin_url || undefined} />
+        </Field>
+        <Field id="p-github" label="GitHub" aside="Optional" error={errors.github_url}>
+          <Input id="p-github" type="url" value={values.github_url} onChange={(e) => set("github_url", e.target.value)} placeholder="https://github.com/…" aria-invalid={!!errors.github_url || undefined} />
+        </Field>
+        <Field id="p-portfolio" label="Portfolio website" aside="Optional" error={errors.portfolio_url} className="sm:col-span-2">
+          <Input id="p-portfolio" type="url" value={values.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} placeholder="https://" aria-invalid={!!errors.portfolio_url || undefined} />
         </Field>
         {mode === "hr" && (
           <Field id="p-status" label="Status" hint="Inactive candidates are kept but hidden from active counts." error={errors.status}>

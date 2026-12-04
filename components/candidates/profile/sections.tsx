@@ -264,6 +264,8 @@ interface CertificationForm {
   certification_name: string;
   issuing_organization: string;
   issue_date: string;
+  expiry_date: string;
+  credential_id: string;
   credential_url: string;
 }
 
@@ -276,11 +278,13 @@ const certificationConfig: ListSectionConfig<CertificationItem, CertificationFor
   emptyText: "Add professional certifications and licences.",
   idOf: (i) => i.certification_id,
   labelOf: (i) => i.certification_name,
-  emptyForm: { certification_name: "", issuing_organization: "", issue_date: "", credential_url: "" },
+  emptyForm: { certification_name: "", issuing_organization: "", issue_date: "", expiry_date: "", credential_id: "", credential_url: "" },
   toForm: (i) => ({
     certification_name: i.certification_name,
     issuing_organization: i.issuing_organization,
     issue_date: i.issue_date ?? "",
+    expiry_date: i.expiry_date ?? "",
+    credential_id: i.credential_id ?? "",
     credential_url: i.credential_url ?? "",
   }),
   schema: certificationSchema,
@@ -295,6 +299,12 @@ const certificationConfig: ListSectionConfig<CertificationItem, CertificationFor
       <Field id="f-cdate" label="Issue date" aside="Optional" error={err(errors, "issue_date")}>
         <Input id="f-cdate" type="date" value={values.issue_date} onChange={(e) => set("issue_date", e.target.value)} aria-invalid={!!errors.issue_date || undefined} />
       </Field>
+      <Field id="f-cexp" label="Expiry date" aside="Optional" error={err(errors, "expiry_date")}>
+        <Input id="f-cexp" type="date" value={values.expiry_date} onChange={(e) => set("expiry_date", e.target.value)} aria-invalid={!!errors.expiry_date || undefined} />
+      </Field>
+      <Field id="f-cid" label="Credential ID" aside="Optional" error={err(errors, "credential_id")}>
+        <Input id="f-cid" value={values.credential_id} onChange={(e) => set("credential_id", e.target.value)} maxLength={120} aria-invalid={!!errors.credential_id || undefined} />
+      </Field>
       <Field id="f-curl" label="Credential URL" aside="Optional" error={err(errors, "credential_url")} className="sm:col-span-2">
         <Input id="f-curl" type="url" value={values.credential_url} onChange={(e) => set("credential_url", e.target.value)} placeholder="https://" aria-invalid={!!errors.credential_url || undefined} />
       </Field>
@@ -306,6 +316,8 @@ const certificationConfig: ListSectionConfig<CertificationItem, CertificationFor
       <p className="text-sm text-fg-muted">{item.issuing_organization}</p>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-fg-subtle">
         {item.issue_date && <span>Issued {monthYear(item.issue_date)}</span>}
+        {item.expiry_date && <span>Expires {monthYear(item.expiry_date)}</span>}
+        {item.credential_id && <span>ID {item.credential_id}</span>}
         {item.credential_url && (
           <a href={item.credential_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline">
             View credential <ExternalLink className="size-3" aria-hidden />

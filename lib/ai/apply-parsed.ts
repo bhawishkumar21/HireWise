@@ -36,7 +36,13 @@ export interface ApplyRows {
   certifications?: Record<string, unknown>[];
 }
 
-const firstIssue = (e: { issues: { message: string }[] }) => e.issues[0]?.message ?? "Invalid value";
+/** Responsibilities, then the role's achievements as a bullet list (the profile has one description field). */
+export function withAchievements(description: string | null, achievements: string[]): string {
+  const parts = [description?.trim() || null, achievements.length ? `Achievements:\n${achievements.map((a) => `• ${a}`).join("\n")}` : null];
+  return parts.filter(Boolean).join("\n\n");
+}
+
+const firstIssue =(e: { issues: { message: string }[] }) => e.issues[0]?.message ?? "Invalid value";
 
 export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fallbackName: string): { rows: ApplyRows; skipped: SkippedItem[] } {
   const rows: ApplyRows = {};
@@ -45,7 +51,20 @@ export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fal
 
   if (want.has("personal")) {
     const pi = data.personal_information;
-    const candidate = { full_name: pi.full_name ?? fallbackName, phone: pi.phone ?? "", location: pi.location ?? "", professional_headline: pi.headline ?? "" };
+    const candidate = {
+      full_name: pi.full_name ?? fallbackName,
+      phone: pi.phone ?? "",
+      location: pi.location ?? "",
+      professional_headline: pi.headline ?? "",
+      linkedin_url: pi.linkedin_url ?? "",
+      github_url: pi.github_url ?? "",
+      portfolio_url: pi.portfolio_url ?? "",
+    };
+    const links = (out: Record<string, unknown>, d: { linkedin_url?: string | null; github_url?: string | null; portfolio_url?: string | null }) => {
+      if (pi.linkedin_url && d.linkedin_url) out.linkedin_url = d.linkedin_url;
+      if (pi.github_url && d.github_url) out.github_url = d.github_url;
+      if (pi.portfolio_url && d.portfolio_url) out.portfolio_url = d.portfolio_url;
+    };
     const parsed = personalInfoSchema.safeParse(candidate);
     if (parsed.success) {
       // Only send fields the resume actually provided; others keep their current value.
@@ -54,6 +73,7 @@ export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fal
       if (pi.phone) out.phone = parsed.data.phone;
       if (pi.location) out.location = parsed.data.location;
       if (pi.headline) out.professional_headline = parsed.data.professional_headline;
+      links(out, parsed.data);
       rows.personal = out;
     } else {
       // Retry without the phone (the most common formatting problem).
@@ -64,6 +84,7 @@ export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fal
         if (pi.full_name) out.full_name = retry.data.full_name;
         if (pi.location) out.location = retry.data.location;
         if (pi.headline) out.professional_headline = retry.data.professional_headline;
+        links(out, retry.data);
         rows.personal = out;
       }
     }
@@ -81,7 +102,12 @@ export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fal
 
   if (want.has("skills")) {
     rows.skills = [];
-    for (const [list, category] of [[data.technical_skills, "technical"], [data.soft_skills, "soft"]] as const) {
+    for (const [list, category] of [
+      [data.technical_skills, "technical"],
+      [data.tools ?? [], "tool"],
+      [data.soft_skills, "soft"],
+      [data.languages ?? [], "language"],
+    ] as const) {
       for (const name of list) {
         const parsed = skillSchema.safeParse({ skill_name: name, category });
         if (parsed.success) rows.skills.push(parsed.data);
@@ -119,7 +145,7 @@ export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fal
         start_date: w.start_date ?? "",
         end_date: w.end_date,
         currently_working: Boolean(w.currently_working),
-        description: w.description ?? "",
+        description: withAchievements(w.description, w.achievements ?? []),
       });
       if (parsed.success) rows.experience.push(parsed.data);
       else skipped.push({ section: "experience", label, reason: firstIssue(parsed.error) });
@@ -142,6 +168,8 @@ export function buildApplyRows(data: ParsedResume, sections: ApplySection[], fal
         certification_name: c.name ?? "",
         issuing_organization: c.issuing_organization ?? "",
         issue_date: c.issue_date,
+        expiry_date: c.expiry_date ?? null,
+        credential_id: c.credential_id ?? "",
         credential_url: c.credential_url ?? "",
       });
       if (parsed.success) rows.certifications.push(parsed.data);

@@ -2,7 +2,7 @@ import "server-only";
 import { isUuid, oneOf, pageNumber, param, sanitizeSearch, type SearchParamsRecord } from "@/lib/list-params";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import type { Paginated } from "@/lib/types";
-import type { ParsedResume } from "./schemas";
+import { withParsedDefaults, type ParsedResume } from "./schemas";
 import type { CriterionKey, CriterionResult, JobScreeningConfig, Recommendation, SkillResult } from "./scoring";
 
 export type ParsingStatus = "pending" | "processing" | "completed" | "failed" | "review_required";
@@ -131,7 +131,9 @@ export async function getParsingDetail(parsingId: string): Promise<ParsingDetail
   if (error) throw new Error(`Failed to load parsing result: ${error.message}`);
   if (!data) return null;
   const review = one(data.review as ReviewEmbed<ParsingDetail["review"]>);
-  return { ...(data as unknown as ParsingDetail), review, review_status: review?.review_status ?? null };
+  // Older extractions (parse-v1) lack newer fields; fill them so they validate.
+  const extracted_data = data.extracted_data ? withParsedDefaults(data.extracted_data) : null;
+  return { ...(data as unknown as ParsingDetail), extracted_data, review, review_status: review?.review_status ?? null };
 }
 
 /* ---------- Screenings ---------- */

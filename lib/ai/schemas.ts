@@ -20,12 +20,17 @@ export const parsedResumeSchema = z.object({
     phone: ns(40),
     location: ns(120),
     headline: ns(160),
+    linkedin_url: ns(500),
+    github_url: ns(500),
+    portfolio_url: ns(500),
   }),
   professional_summary: ns(5000),
   career_objective: ns(2000),
   total_experience_years: z.number().min(0).max(60).nullable(),
   technical_skills: list(60),
+  tools: list(40),
   soft_skills: list(30),
+  languages: list(15),
   education: z
     .array(
       z.object({
@@ -49,6 +54,7 @@ export const parsedResumeSchema = z.object({
         end_date: ns(20),
         currently_working: z.boolean().nullable(),
         description: ns(3000),
+        achievements: list(10, 400),
       }),
     )
     .max(25),
@@ -68,11 +74,16 @@ export const parsedResumeSchema = z.object({
         name: ns(150),
         issuing_organization: ns(150),
         issue_date: ns(20),
+        expiry_date: ns(20),
+        credential_id: ns(120),
         credential_url: ns(500),
       }),
     )
     .max(20),
   achievements: list(20, 400),
+  awards: list(20, 300),
+  publications: list(20, 300),
+  courses: list(20, 200),
 });
 export type ParsedResume = z.infer<typeof parsedResumeSchema>;
 
@@ -205,6 +216,19 @@ export function normaliseDate(v: string | null): string | null {
   return iso;
 }
 
+/** Like normaliseDate but allows future dates (certification expiry). */
+export function normaliseAnyDate(v: string | null): string | null {
+  const t = cleanText(v);
+  if (!t) return null;
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(t);
+  if (!m) return null;
+  const [, y, mo = "01", d = "01"] = m;
+  const iso = `${y}-${mo}-${d}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso || Number(y) < 1950 || Number(y) > 2100) return null;
+  return iso;
+}
+
 export function safeUrl(v: string | null): string | null {
   const t = cleanText(v);
   return t && /^https?:\/\/[^\s]+\.[^\s]+$/i.test(t) ? t.slice(0, 500) : null;
@@ -219,12 +243,17 @@ export function sanitizeParsedResume(p: ParsedResume): ParsedResume {
       phone: cleanText(pi.phone),
       location: cleanText(pi.location),
       headline: cleanText(pi.headline),
+      linkedin_url: safeUrl(pi.linkedin_url ?? null),
+      github_url: safeUrl(pi.github_url ?? null),
+      portfolio_url: safeUrl(pi.portfolio_url ?? null),
     },
     professional_summary: cleanText(p.professional_summary),
     career_objective: cleanText(p.career_objective),
     total_experience_years: p.total_experience_years === null ? null : Math.round(p.total_experience_years * 10) / 10,
     technical_skills: uniqueStrings(p.technical_skills, 60),
+    tools: uniqueStrings(p.tools ?? [], 40),
     soft_skills: uniqueStrings(p.soft_skills, 30),
+    languages: uniqueStrings(p.languages ?? [], 15),
     education: p.education
       .map((e) => ({
         level: e.level,
@@ -245,6 +274,7 @@ export function sanitizeParsedResume(p: ParsedResume): ParsedResume {
         end_date: w.currently_working ? null : normaliseDate(w.end_date),
         currently_working: w.currently_working,
         description: cleanText(w.description),
+        achievements: uniqueStrings(w.achievements ?? [], 10),
       }))
       .filter((w) => w.job_title || w.company_name),
     projects: p.projects
@@ -260,10 +290,48 @@ export function sanitizeParsedResume(p: ParsedResume): ParsedResume {
         name: cleanText(c.name),
         issuing_organization: cleanText(c.issuing_organization),
         issue_date: normaliseDate(c.issue_date),
+        expiry_date: normaliseAnyDate(c.expiry_date ?? null),
+        credential_id: cleanText(c.credential_id ?? null)?.slice(0, 120) ?? null,
         credential_url: safeUrl(c.credential_url),
       }))
       .filter((c) => c.name),
     achievements: uniqueStrings(p.achievements, 20),
+    awards: uniqueStrings(p.awards ?? [], 20),
+    publications: uniqueStrings(p.publications ?? [], 20),
+    courses: uniqueStrings(p.courses ?? [], 20),
+  };
+}
+
+/** Stored extractions from before parse-v2 lack the newer fields; fill them so they validate. */
+export function withParsedDefaults(raw: unknown): ParsedResume {
+  const p = (raw ?? {}) as Partial<Omit<ParsedResume, "personal_information">> & { personal_information?: Partial<ParsedResume["personal_information"]> };
+  const pi: Partial<ParsedResume["personal_information"]> = p.personal_information ?? {};
+  return {
+    personal_information: {
+      full_name: pi.full_name ?? null,
+      email: pi.email ?? null,
+      phone: pi.phone ?? null,
+      location: pi.location ?? null,
+      headline: pi.headline ?? null,
+      linkedin_url: pi.linkedin_url ?? null,
+      github_url: pi.github_url ?? null,
+      portfolio_url: pi.portfolio_url ?? null,
+    },
+    professional_summary: p.professional_summary ?? null,
+    career_objective: p.career_objective ?? null,
+    total_experience_years: p.total_experience_years ?? null,
+    technical_skills: p.technical_skills ?? [],
+    tools: p.tools ?? [],
+    soft_skills: p.soft_skills ?? [],
+    languages: p.languages ?? [],
+    education: p.education ?? [],
+    work_experience: (p.work_experience ?? []).map((w) => ({ ...w, achievements: w.achievements ?? [] })),
+    projects: p.projects ?? [],
+    certifications: (p.certifications ?? []).map((c) => ({ ...c, expiry_date: c.expiry_date ?? null, credential_id: c.credential_id ?? null })),
+    achievements: p.achievements ?? [],
+    awards: p.awards ?? [],
+    publications: p.publications ?? [],
+    courses: p.courses ?? [],
   };
 }
 

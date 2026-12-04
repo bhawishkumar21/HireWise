@@ -160,7 +160,13 @@ export function CertificationItems({ items, onChange }: { items: Cert[]; onChang
           <L label="Issue date">
             <Input controlSize="sm" type="date" value={v(c.issue_date)} onChange={(ev) => set(i, { issue_date: n(ev.target.value) })} />
           </L>
-          <L label="Credential URL">
+          <L label="Expiry date">
+            <Input controlSize="sm" type="date" value={v(c.expiry_date ?? null)} onChange={(ev) => set(i, { expiry_date: n(ev.target.value) })} />
+          </L>
+          <L label="Credential ID">
+            <Input controlSize="sm" value={v(c.credential_id ?? null)} onChange={(ev) => set(i, { credential_id: n(ev.target.value) })} />
+          </L>
+          <L label="Credential URL" wide>
             <Input controlSize="sm" type="url" value={v(c.credential_url)} onChange={(ev) => set(i, { credential_url: n(ev.target.value) })} placeholder="https://" />
           </L>
         </ItemShell>
