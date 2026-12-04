@@ -5,11 +5,13 @@ import {
   ChartPie,
   ClipboardList,
   FileUser,
+  Gavel,
   LayoutDashboard,
-  ScanSearch,
+  ScrollText,
   Search,
   Settings,
   SquareKanban,
+  UserCog,
   UserRound,
   Users,
   type LucideIcon,
@@ -34,35 +36,29 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/**
+ * HR menu: the hiring steps in order, then reports and administration.
+ * AI screening is reached from candidate and job pages, not the menu.
+ */
 export const HR_NAV: NavSection[] = [
   {
-    title: "Overview",
-    items: [{ label: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard, status: "live" }],
-  },
-  {
-    title: "Recruitment",
+    title: "",
     items: [
+      { label: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard, status: "live" },
       { label: "Jobs", href: "/hr/jobs", icon: BriefcaseBusiness, status: "live" },
       { label: "Candidates", href: "/hr/candidates", icon: Users, status: "live" },
-      { label: "AI Screening", href: "/hr/screening", icon: ScanSearch, status: "live" },
-    ],
-  },
-  {
-    title: "Hiring",
-    items: [
-      { label: "Pipeline", href: "/hr/pipeline", icon: SquareKanban, status: "live" },
+      { label: "Recruitment Pipeline", href: "/hr/pipeline", icon: SquareKanban, status: "live" },
       { label: "Interviews", href: "/hr/interviews", icon: CalendarClock, status: "live" },
+      { label: "Hiring Decisions", href: "/hr/decisions", icon: Gavel, status: "live" },
+      { label: "Reports & Analytics", href: "/hr/reports", icon: ChartPie, status: "live" },
     ],
-  },
-  {
-    title: "Insights",
-    items: [{ label: "Reports & Analytics", href: "/hr/reports", icon: ChartPie, status: "planned" }],
   },
   {
     title: "Administration",
     items: [
-      { label: "Notifications", href: "/hr/notifications", icon: Bell, status: "live" },
-      { label: "Settings", href: "/hr/settings", icon: Settings, status: "planned" },
+      { label: "User Management", href: "/hr/users", icon: UserCog, status: "live" },
+      { label: "Email & Activity Logs", href: "/hr/logs", icon: ScrollText, status: "live" },
+      { label: "System Settings", href: "/hr/settings", icon: Settings, status: "live" },
     ],
   },
 ];

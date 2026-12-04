@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { cn } from "@/lib/cn";
 
 const TABS = [
-  { href: "/hr/interviews", label: "Overview", icon: LayoutList, exact: true },
+  { href: "/hr/interviews", label: "List", icon: LayoutList, exact: true },
   { href: "/hr/interviews/calendar", label: "Calendar", icon: CalendarDays, exact: false },
   { href: "/hr/interviews/interviewers", label: "Interviewers", icon: UsersRound, exact: false },
 ];

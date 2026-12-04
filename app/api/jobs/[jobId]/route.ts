@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
@@ -38,6 +39,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/jobs/[
 
   const result = await updateJob(jobId, parsed.data);
   if (!result.ok) return mutationErrorResponse(result, "jobs:update");
+  await recordAudit(actor, { category: "jobs", action: "job_updated", entityType: "job", entityId: jobId, metadata: { title: parsed.data.title } });
   return Response.json(result.data);
 }
 
@@ -48,5 +50,6 @@ export async function DELETE(_request: NextRequest, ctx: RouteContext<"/api/jobs
   const { jobId } = await ctx.params;
   const result = await deleteJob(jobId);
   if (!result.ok) return mutationErrorResponse(result, "jobs:delete");
+  await recordAudit(actor, { category: "jobs", action: "job_deleted", entityType: "job", entityId: jobId });
   return Response.json(result.data);
 }

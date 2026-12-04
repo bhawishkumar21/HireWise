@@ -26,6 +26,8 @@ export async function POST(request: Request) {
       return jsonError(403, "Please confirm your email address first — check your inbox for the link.");
     }
     if (error.status === 429) return jsonError(429, "Too many attempts. Please wait a moment and try again.");
+    // Deactivated from HR → User Management (Supabase Auth ban). 423, not 403: 403 means "unconfirmed" to the form.
+    if (error.code === "user_banned") return jsonError(423, "This account has been deactivated. Please contact the HR team.");
     // Same message for unknown email and wrong password (no account enumeration).
     return jsonError(401, "Incorrect email or password.");
   }

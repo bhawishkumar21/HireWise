@@ -1,3 +1,4 @@
+import { recordAudit } from "@/lib/audit";
 import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
   const result = await createJob(parsed.data, actor.id);
   if (!result.ok) return mutationErrorResponse(result, "jobs:create");
 
+  await recordAudit(actor, { category: "jobs", action: "job_created", entityType: "job", entityId: result.data.job_id, metadata: { title: parsed.data.title, status: parsed.data.status } });
   const body: CreateJobResponse = { job_id: result.data.job_id };
   return Response.json(body, { status: 201 });
 }

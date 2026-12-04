@@ -76,14 +76,14 @@ const FIELD_ORDER: (keyof Errors)[] = [
   ...WEIGHT_FIELDS,
 ];
 
-function initialValues(job?: Job): FormValues {
+function initialValues(job?: Job, defaultPassScore = 70): FormValues {
   if (!job) {
     return {
       title: "", department_id: "", employment_type: "", workplace_type: "on_site", location: "",
       summary: "", description: "", responsibilities: "", required_qualifications: "", preferred_qualifications: "",
       required_skills: [], optional_skills: [], minimum_experience: "0", maximum_experience: "",
       education_requirements: "", application_deadline: "", vacancies: "1", visibility: "public", status: "draft",
-      screening_criteria: "", min_passing_score: "70", ...DEFAULT_WEIGHTS,
+      screening_criteria: "", min_passing_score: String(defaultPassScore), ...DEFAULT_WEIGHTS,
     };
   }
   return {
@@ -119,12 +119,14 @@ interface JobFormProps {
   mode: "create" | "edit";
   departments: Department[];
   job?: Job;
+  /** Pass threshold for a new job (System Settings). */
+  defaultPassScore?: number;
 }
 
-export function JobForm({ mode, departments, job }: JobFormProps) {
+export function JobForm({ mode, departments, job, defaultPassScore }: JobFormProps) {
   const router = useRouter();
   const toast = useToast();
-  const [values, setValues] = useState<FormValues>(() => initialValues(job));
+  const [values, setValues] = useState<FormValues>(() => initialValues(job, defaultPassScore));
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

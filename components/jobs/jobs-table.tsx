@@ -21,7 +21,7 @@ export function JobsTable({ jobs, compact = false, caption }: JobsTableProps) {
           <TH>Job</TH>
           <TH>Type</TH>
           {!compact && <TH>Experience</TH>}
-          <TH className="text-right">Applications</TH>
+          <TH className="text-right">Applicants</TH>
           {!compact && <TH>Deadline</TH>}
           <TH>Status</TH>
           <TH>Created</TH>
@@ -46,7 +46,16 @@ export function JobsTable({ jobs, compact = false, caption }: JobsTableProps) {
               <p className="text-xs text-fg-subtle">{WORKPLACE_LABEL[job.workplace_type]}</p>
             </TD>
             {!compact && <TD className="whitespace-nowrap">{formatExperience(job.minimum_experience, job.maximum_experience)}</TD>}
-            <TD className="text-right font-semibold text-fg tabular-nums">{job.application_count}</TD>
+            <TD className="text-right font-semibold text-fg tabular-nums">
+              {job.application_count > 0 ? (
+                <Link href={`/hr/candidates?job=${job.job_id}`} className="text-brand-ink hover:underline" title="View applicants">
+                  {job.application_count}
+                  <span className="sr-only"> applicants for {job.title} — view</span>
+                </Link>
+              ) : (
+                <span className="text-fg-subtle">0</span>
+              )}
+            </TD>
             {!compact && (
               <TD className="whitespace-nowrap">
                 {job.application_deadline ? formatDateUTC(job.application_deadline) : <span className="text-fg-subtle">None</span>}

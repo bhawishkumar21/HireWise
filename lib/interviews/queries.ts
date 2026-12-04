@@ -129,7 +129,12 @@ export interface InterviewFilters {
   type: (typeof INTERVIEW_TYPES)[number] | "all";
 }
 
+/** HR list views. "upcoming" = scheduled and not yet ended; "rescheduled" = moved at least once. */
+export const INTERVIEW_LIST_VIEWS = ["upcoming", "rescheduled", "completed", "cancelled", "all"] as const;
+export type InterviewListView = (typeof INTERVIEW_LIST_VIEWS)[number];
+
 export interface InterviewListParams extends InterviewFilters {
+  show: InterviewListView;
   from: string | null;
   to: string | null;
   page: number;
@@ -147,10 +152,19 @@ function parseFilters(sp: SearchParamsRecord): InterviewFilters {
   };
 }
 
+const LEGACY_STATUS_VIEW: Record<string, InterviewListView> = { scheduled: "upcoming", completed: "completed", cancelled: "cancelled" };
+
 export function parseInterviewListParams(sp: SearchParamsRecord): InterviewListParams {
   const from = param(sp, "from");
   const to = param(sp, "to");
-  return { ...parseFilters(sp), from: isDateKey(from) ? from : null, to: isDateKey(to) ? to : null, page: pageNumber(sp) };
+  return {
+    ...parseFilters(sp),
+    // Older links used ?status=; map them onto the matching view.
+    show: oneOf(param(sp, "show"), INTERVIEW_LIST_VIEWS, LEGACY_STATUS_VIEW[param(sp, "status")] ?? "upcoming"),
+    from: isDateKey(from) ? from : null,
+    to: isDateKey(to) ? to : null,
+    page: pageNumber(sp),
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -165,12 +179,23 @@ function applyFilters(query: any, f: InterviewFilters) {
 }
 
 export async function listInterviews(p: InterviewListParams, pageSize = 12): Promise<Paginated<InterviewListItem>> {
-  let query = applyFilters(getSupabaseAdmin().from("interviews_overview").select(LIST_COLS, { count: "exact" }), p);
+  // The view (`show`) decides the status here, not the calendar's status filter.
+  let query = applyFilters(getSupabaseAdmin().from("interviews_overview").select(LIST_COLS, { count: "exact" }), { ...p, status: "all" });
   // Date range in the organisation's time zone (inclusive days).
   if (p.from) query = query.gte("starts_at", dayStartUtc(p.from).toISOString());
   if (p.to) query = query.lt("starts_at", dayStartUtc(addDays(p.to, 1)).toISOString());
+  if (p.show === "upcoming") query = query.eq("status", "scheduled").gte("ends_at", new Date().toISOString());
+  if (p.show === "completed" || p.show === "cancelled") query = query.eq("status", p.show);
+  if (p.show === "rescheduled") {
+    const { data: moved, error: movedError } = await getSupabaseAdmin().from("interview_history").select("interview_id").eq("action", "rescheduled");
+    if (movedError) throw new Error(`Failed to load interviews: ${movedError.message}`);
+    const ids = [...new Set((moved ?? []).map((r) => r.interview_id as string))];
+    if (ids.length === 0) return { rows: [], total: 0, page: p.page, pageSize };
+    query = query.in("interview_id", ids);
+  }
   const from = (p.page - 1) * pageSize;
-  const { data, error, count } = await query.order("starts_at", { ascending: false }).range(from, from + pageSize - 1);
+  // Upcoming reads soonest first; every other view newest first.
+  const { data, error, count } = await query.order("starts_at", { ascending: p.show === "upcoming" }).range(from, from + pageSize - 1);
   if (error && error.code !== "PGRST103") throw new Error(`Failed to load interviews: ${error.message}`);
   return { rows: await withAvatars((data ?? []) as ListRow[]), total: count ?? 0, page: p.page, pageSize };
 }

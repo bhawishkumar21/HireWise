@@ -49,9 +49,11 @@ function SidebarNav({ onNavigate, nav, label }: { onNavigate?: () => void; nav: 
     <nav aria-label={label} className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
       {nav.map((section) => (
         <div key={section.title}>
-          <p className="mb-1.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-fg-subtle uppercase">
-            {section.title}
-          </p>
+          {section.title && (
+            <p className="mb-1.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-fg-subtle uppercase">
+              {section.title}
+            </p>
+          )}
           <ul className="flex flex-col gap-0.5">
             {section.items.map((item) => (
               <li key={item.href}>
@@ -65,16 +67,34 @@ function SidebarNav({ onNavigate, nav, label }: { onNavigate?: () => void; nav: 
   );
 }
 
+/** Secondary links, kept out of the main menu. */
+const FOOTER_LINKS = [
+  { href: "/portal/jobs", label: "Candidate portal", icon: ArrowUpRight },
+];
+
+function FooterLinks({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {FOOTER_LINKS.map(({ href, label, icon: Icon }) => (
+        <li key={href}>
+          <Link
+            href={href}
+            onClick={onNavigate}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
+          >
+            {label}
+            <Icon className="ml-auto size-4" aria-hidden />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SidebarFooter() {
   return (
     <div className="border-t border-line p-3">
-      <Link
-        href="/portal/jobs"
-        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
-      >
-        Candidate portal
-        <ArrowUpRight className="ml-auto size-4" aria-hidden />
-      </Link>
+      <FooterLinks />
     </div>
   );
 }
@@ -103,13 +123,9 @@ function Topbar({ account, workspace }: { account?: ReactNode; workspace: Worksp
             </div>
             <SidebarNav onNavigate={close} nav={ws.nav} label={ws.label} />
             {ws.footer && (
-              <Link
-                href="/portal/jobs"
-                onClick={close}
-                className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted hover:bg-subtle hover:text-fg"
-              >
-                Candidate portal <ArrowUpRight className="ml-auto size-4" aria-hidden />
-              </Link>
+              <div className="mt-2 border-t border-line pt-2">
+                <FooterLinks onNavigate={close} />
+              </div>
             )}
           </>
         )}

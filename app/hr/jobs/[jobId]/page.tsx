@@ -1,5 +1,5 @@
 import { requireHrPage } from "@/lib/hr-auth";
-import { Globe, Lock } from "lucide-react";
+import { Globe, Lock, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -10,6 +10,7 @@ import { BackLink, JobDetailsSkeleton } from "@/components/jobs/job-page-parts";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { SectionError } from "@/components/ui/section-error";
 import { JOB_STATUS_META, VISIBILITY_META, WORKPLACE_LABEL } from "@/lib/labels";
 import { getJob } from "@/lib/queries/jobs";
@@ -37,7 +38,7 @@ async function JobDetails({ params }: Pick<PageProps<"/hr/jobs/[jobId]">, "param
     console.error(job);
     return (
       <div className="flex flex-col gap-6">
-        <BackLink href="/hr/jobs" label="All jobs" />
+        <BackLink href="/hr/jobs" label="Jobs" />
         <SectionError title="This job could not be loaded" error={job} />
       </div>
     );
@@ -46,7 +47,7 @@ async function JobDetails({ params }: Pick<PageProps<"/hr/jobs/[jobId]">, "param
 
   return (
     <div className="flex flex-col gap-6">
-      <BackLink href="/hr/jobs" label="All jobs" />
+      <BackLink href="/hr/jobs" label="Jobs" />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
@@ -61,7 +62,12 @@ async function JobDetails({ params }: Pick<PageProps<"/hr/jobs/[jobId]">, "param
             {job.department_name} · {job.employment_type} · {WORKPLACE_LABEL[job.workplace_type]} · {job.location}
           </p>
         </div>
-        <JobActions jobId={job.job_id} title={job.title} status={job.status} applicationCount={job.application_count} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ButtonLink href={`/hr/candidates?job=${job.job_id}`} variant="secondary">
+            <Users className="size-4" aria-hidden /> View applicants ({job.application_count})
+          </ButtonLink>
+          <JobActions jobId={job.job_id} title={job.title} status={job.status} applicationCount={job.application_count} />
+        </div>
       </div>
 
       {job.status !== "published" && (

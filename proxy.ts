@@ -26,6 +26,15 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getUser();
+  let user = data.user;
+  // Deactivated in HR → User Management (Supabase Auth ban). The ban stops new
+  // sign-ins and token refresh; this also ends a session that is still open,
+  // so pages and APIs below see a signed-out request.
+  const bannedUntil = (user as { banned_until?: string | null } | null)?.banned_until;
+  if (user && bannedUntil && new Date(bannedUntil).getTime() > Date.now()) {
+    await supabase.auth.signOut({ scope: "local" });
+    user = null;
+  }
   const path = request.nextUrl.pathname;
 
   if (path === "/hr" || path.startsWith("/hr/")) {
@@ -37,15 +46,15 @@ export async function proxy(request: NextRequest) {
       for (const c of response.cookies.getAll()) redirect.cookies.set(c);
       return redirect;
     };
-    if (!data.user) return deny();
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+    if (!user) return deny();
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
     if (profile?.role !== "hr" && profile?.role !== "admin") return deny("forbidden");
   }
 
   // Interviewer workspace: signed-in users only. Whether the account is an
   // (active) interviewer is decided per request by claim_interviewer_account().
   if (path === "/interviewer" || path.startsWith("/interviewer/")) {
-    if (!data.user) {
+    if (!user) {
       const to = new URL("/interviewer-sign-in", request.url);
       to.searchParams.set("next", path);
       const redirect = NextResponse.redirect(to);

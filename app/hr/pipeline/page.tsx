@@ -22,7 +22,7 @@ import {
 } from "@/lib/applications/queries";
 import { requireHrPage } from "@/lib/hr-auth";
 
-export const metadata: Metadata = { title: "Pipeline" };
+export const metadata: Metadata = { title: "Recruitment Pipeline" };
 
 type SP = PageProps<"/hr/pipeline">["searchParams"];
 
@@ -30,9 +30,8 @@ export default function PipelinePage({ searchParams }: PageProps<"/hr/pipeline">
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Hiring"
-        title="Recruitment pipeline"
-        description="Move applications through the hiring stages. Every change is saved with who made it and when. AI scores are advisory — decisions stay with HR."
+        title="Recruitment Pipeline"
+        description="Drag a candidate to a new stage to update their status. Moving someone to Shortlisted, Selected or Rejected emails them automatically."
         actions={
           <Suspense fallback={<Skeleton className="h-10 w-40 rounded-xl" />}>
             <ViewToggle />

@@ -112,7 +112,7 @@ export function InterviewerManager({ rows, departments }: { rows: InterviewerRow
                   </TD>
                   <TD>
                     <div className="flex items-center justify-end gap-1">
-                      <Link href={`/hr/interviews?interviewer=${r.interviewer_id}`} className="inline-flex size-8 items-center justify-center rounded-md text-fg-subtle hover:bg-subtle hover:text-fg" title="Interview history" aria-label={`Interview history for ${r.full_name}`}>
+                      <Link href={`/hr/interviews?show=all&interviewer=${r.interviewer_id}`} className="inline-flex size-8 items-center justify-center rounded-md text-fg-subtle hover:bg-subtle hover:text-fg" title="Interview history" aria-label={`Interview history for ${r.full_name}`}>
                         <CalendarSearch className="size-4" aria-hidden />
                       </Link>
                       <Button

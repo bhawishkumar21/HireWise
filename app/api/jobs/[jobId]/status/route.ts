@@ -1,3 +1,5 @@
+import { recordAudit } from "@/lib/audit";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { isResponse, requireHrApi } from "@/lib/hr-auth";
 import type { NextRequest } from "next/server";
 import { jsonError, mutationErrorResponse } from "@/lib/api";
@@ -29,5 +31,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/jobs/[j
 
   const result = await changeJobStatus(jobId, parsed.data.action);
   if (!result.ok) return mutationErrorResponse(result, "jobs:status");
+  const { data: job } = await getSupabaseAdmin().from("jobs").select("title, status").eq("job_id", jobId).maybeSingle();
+  await recordAudit(actor, { category: "jobs", action: `job_${parsed.data.action}`, entityType: "job", entityId: jobId, metadata: { title: job?.title ?? null, status: job?.status ?? null } });
   return Response.json(result.data);
 }

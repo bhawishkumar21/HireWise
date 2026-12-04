@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { JobFilters } from "@/components/jobs/job-filters";
-import { JobStats } from "@/components/jobs/job-stats";
 import { JobsTable } from "@/components/jobs/jobs-table";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -13,51 +12,28 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { SectionError } from "@/components/ui/section-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getJobFilterOptions, getJobStats, listJobsPage, parseJobListParams } from "@/lib/queries/jobs";
+import { getJobFilterOptions, listJobsPage, parseJobListParams } from "@/lib/queries/jobs";
 
-export const metadata: Metadata = { title: "Job management" };
+export const metadata: Metadata = { title: "Jobs" };
 
 export default function JobsPage({ searchParams }: PageProps<"/hr/jobs">) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Job Management"
-        description="Create, publish and manage job openings and their screening criteria."
+        title="Jobs"
+        description="Create job openings, publish them for candidates, and close them when you're done hiring."
         actions={
           <ButtonLink href="/hr/jobs/new">
-            <Plus className="size-4" aria-hidden /> Create new job
+            <Plus className="size-4" aria-hidden /> Create job
           </ButtonLink>
         }
       />
-
-      <Suspense
-        fallback={
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-hidden>
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-[8.5rem] rounded-2xl" />
-            ))}
-          </div>
-        }
-      >
-        <StatsSection />
-      </Suspense>
 
       <Suspense fallback={<Skeleton className="h-[32rem] rounded-2xl" />}>
         <JobsListSection searchParams={searchParams} />
       </Suspense>
     </div>
   );
-}
-
-async function StatsSection() {
-  await connection();
-  await requireHrPage();
-  const stats = await getJobStats().catch((err: unknown) => err as Error);
-  if (stats instanceof Error) {
-    console.error(stats);
-    return <SectionError title="Job statistics could not be loaded" error={stats} />;
-  }
-  return <JobStats stats={stats} />;
 }
 
 async function JobsListSection({ searchParams }: { searchParams: PageProps<"/hr/jobs">["searchParams"] }) {
@@ -82,7 +58,7 @@ async function JobsListSection({ searchParams }: { searchParams: PageProps<"/hr/
 
   return (
     <Card as="section" aria-labelledby="all-jobs-title" className="overflow-hidden">
-      <CardHeader title={<span id="all-jobs-title">All jobs</span>} description="Search, filter and sort your job openings" className="pb-4" />
+      <CardHeader title={<span id="all-jobs-title">All jobs</span>} description="Click a job to see its details. Click the applicant count to see who applied." className="pb-4" />
       <JobFilters options={options} />
       {page.rows.length === 0 ? (
         <div className="border-t border-line">
@@ -95,7 +71,7 @@ async function JobsListSection({ searchParams }: { searchParams: PageProps<"/hr/
               description="Create your first job opening. You can save it as a draft and publish it when ready."
               action={
                 <ButtonLink href="/hr/jobs/new" size="sm">
-                  <Plus className="size-4" aria-hidden /> Create new job
+                  <Plus className="size-4" aria-hidden /> Create job
                 </ButtonLink>
               }
             />

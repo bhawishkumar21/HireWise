@@ -29,5 +29,5 @@ export default function HrLayout({ children }: LayoutProps<"/hr">) {
 async function HrAccount() {
   const actor = await getHrActor().catch(() => null);
   if (!actor) return null;
-  return <AccountMenu user={{ name: actor.fullName, email: actor.email }} subtitle={actor.role === "admin" ? "Admin" : "HR"} signOutTo="/hr-sign-in" />;
+  return <AccountMenu user={{ name: actor.fullName, email: actor.email }} subtitle="HR" signOutTo="/hr-sign-in" />;
 }
