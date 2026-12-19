@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { requireHrPage } from "@/lib/hr-auth";
 import { listUpcomingInterviews } from "@/lib/interviews/queries";
+import { dateKeyIn, formatDayLabel, ORG_TIMEZONE, timeIn, todayKey } from "@/lib/interviews/time";
 import { getHomeStats } from "@/lib/queries/hr-overview";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -54,7 +55,10 @@ export default function DashboardPage() {
         <Stats />
       </Suspense>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[1.2fr_1fr]">
+      <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <Suspense fallback={<Skeleton className="h-80 rounded-3xl" />}>
+          <TodayPanel />
+        </Suspense>
         <Card as="section" aria-labelledby="workflow-title">
           <CardHeader title={<span id="workflow-title">How hiring works</span>} description="Follow these steps from opening a job to hiring." />
           <ol className="flex flex-col p-3">
@@ -74,11 +78,11 @@ export default function DashboardPage() {
             ))}
           </ol>
         </Card>
-
-        <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}>
-          <Upcoming />
-        </Suspense>
       </div>
+
+      <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}>
+        <Upcoming />
+      </Suspense>
     </div>
   );
 }
@@ -97,6 +101,58 @@ async function Stats() {
       <StatCard label="Total applicants" value={s.applicants} icon={Users} tone="info" hint="People who applied" href="/hr/candidates" />
       <StatCard label="Upcoming interviews" value={s.upcomingInterviews} icon={CalendarCheck} tone="warning" hint="Scheduled, not yet held" href="/hr/interviews" />
       <StatCard label="Selected candidates" value={s.selected} icon={UserCheck} tone="ai" hint="Offered the job" href="/hr/decisions" />
+    </section>
+  );
+}
+
+/** Today's remaining interviews (scheduled, not yet ended), in the organisation zone. */
+async function TodayPanel() {
+  await connection();
+  await requireHrPage();
+  const rows = await listUpcomingInterviews(30).catch((err: unknown) => err as Error);
+  if (rows instanceof Error) {
+    console.error(rows);
+    return <SectionError title="Today's interviews could not be loaded" error={rows} />;
+  }
+  const today = todayKey();
+  const list = rows.filter((r) => dateKeyIn(r.starts_at, ORG_TIMEZONE) === today);
+  return (
+    <section aria-labelledby="today-title" className="flex flex-col neon-panel relative overflow-hidden rounded-3xl p-6 sm:p-7">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="today-title" className="text-sm font-semibold text-white/65">
+            Today <span className="text-white/45">· {formatDayLabel(today, { weekday: "long", month: "long" })}</span>
+          </h2>
+          <p className="font-display text-[5rem] leading-[0.82] font-bold tracking-[-0.06em] tabular-nums">{Number(today.slice(8))}</p>
+        </div>
+        <Link href="/hr/interviews/calendar" className="inline-flex h-9 items-center rounded-full bg-white/15 px-4 text-xs font-semibold transition-colors hover:bg-white/25">
+          Open calendar
+        </Link>
+      </div>
+      <p className="mt-4 text-sm text-white/70">{list.length === 0 ? "No more interviews today." : `${list.length} interview${list.length === 1 ? "" : "s"} still to come`}</p>
+      <ol className="mt-3 flex flex-col gap-2">
+        {list.slice(0, 4).map((r) => (
+          <li key={r.interview_id}>
+            <Link href={`/hr/interviews/${r.interview_id}`} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 rounded-2xl bg-white/[0.1] p-3 ring-1 ring-white/10 transition-colors hover:bg-white/[0.17]">
+              <span className="text-sm leading-tight font-semibold tabular-nums">
+                {timeIn(r.starts_at, ORG_TIMEZONE)}
+                <span className="block text-xs font-medium text-white/55">{timeIn(r.ends_at, ORG_TIMEZONE)}</span>
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{r.candidate_name}</span>
+                <span className="block truncate text-xs text-white/70">
+                  {r.round_name} · {r.job_title}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {list.length > 4 && (
+        <Link href="/hr/interviews/calendar" className="mt-3 text-xs font-semibold text-white/80 hover:text-white">
+          +{list.length - 4} more today
+        </Link>
+      )}
     </section>
   );
 }

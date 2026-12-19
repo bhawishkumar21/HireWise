@@ -5,10 +5,10 @@ const COLUMNS = [
   {
     title: "Product",
     links: [
-      { href: "/#features", label: "Features" },
+      { href: "/#roles", label: "Roles" },
       { href: "/#how-it-works", label: "How it works" },
       { href: "/#ai", label: "AI screening" },
-      { href: "/#audiences", label: "For candidates" },
+      { href: "/#interviews", label: "Interviews" },
     ],
   },
   {
@@ -16,6 +16,7 @@ const COLUMNS = [
     links: [
       { href: "/hr/dashboard", label: "Open HR workspace" },
       { href: "/hr-sign-in", label: "HR sign in" },
+      { href: "/interviewer-sign-in", label: "Interviewer sign in" },
     ],
   },
   {
@@ -34,11 +35,11 @@ const COLUMNS = [
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer className="relative overflow-hidden border-t border-line bg-surface">
       <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_repeat(4,1fr)] lg:px-8">
         <div className="flex flex-col gap-4">
           <Logo />
-          <p className="max-w-xs text-sm leading-relaxed text-fg-muted">AI-powered recruitment for HR teams: every resume read, every decision yours.</p>
+          <p className="max-w-xs text-sm leading-relaxed text-fg-muted">Find them. Meet them. Hire them. One recruitment workspace for HR teams, interviewers and candidates.</p>
         </div>
         <nav aria-label="Footer" className="contents">
           {COLUMNS.map((col) => (

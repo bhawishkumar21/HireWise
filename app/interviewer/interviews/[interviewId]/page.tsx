@@ -151,7 +151,7 @@ function FeedbackSection({ b }: { b: InterviewerBrief }) {
   if (iv.status === "cancelled") body = <Alert tone="info">This interview was cancelled, so no feedback is needed.</Alert>;
   else if (b.interview.feedback_locked) body = <Alert tone="info">HR has recorded a final decision for this application, so feedback is closed.{b.myFeedback && " Your submitted feedback is kept."}</Alert>;
   else if (!started) body = <Alert tone="info">The feedback form opens once the interview starts.</Alert>;
-  else body = <FeedbackForm interviewId={iv.interview_id} existing={b.myFeedback} />;
+  else body = <FeedbackForm key={b.myFeedback?.updated_at ?? "new"} interviewId={iv.interview_id} existing={b.myFeedback} />;
 
   return (
     <Card as="section" aria-labelledby="fb-title">
@@ -161,7 +161,7 @@ function FeedbackSection({ b }: { b: InterviewerBrief }) {
             <MessageSquareText className="size-4 text-fg-subtle" aria-hidden /> Your feedback
           </span>
         }
-        description={b.myFeedback ? <>Submitted <LocalTime iso={b.myFeedback.submitted_at} />. You can update it until HR makes a final decision.</> : "Rate each area from 1 (poor) to 5 (excellent)."}
+        description={b.myFeedback ? <>Submitted <LocalTime iso={b.myFeedback.submitted_at} />. You can update it until HR makes a final decision.</> : "Rate each area from 1 (poor) to 5 (excellent), describe strengths and weaknesses, add your notes and a recommendation."}
         action={b.myFeedback ? <Badge tone="success">Submitted</Badge> : undefined}
       />
       <CardBody>{body}</CardBody>

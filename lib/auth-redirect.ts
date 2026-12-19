@@ -25,11 +25,22 @@ export function destinationFor(
   audience: Audience,
   next: string,
 ): string {
-  if (audience === "interviewer" && role === "candidate") return next;
+  // Interviewer sign-in: HR/admin accounts can also sit on an interview panel,
+  // so they go where they asked to. The interviewer pages decide access.
+  if (audience === "interviewer" && (role === "candidate" || role === "hr" || role === "admin") && audienceForNext(next) === "interviewer") return next;
   const area = AREA[role] ?? AREA.candidate;
   return next === area.prefix || next.startsWith(`${area.prefix}/`)
     ? next
     : area.home;
+}
+
+/**
+ * The audience implied by where a link is headed. An e-mail or Google link
+ * bound for the interviewer workspace (e.g. an invitation) keeps its target
+ * even before the account is linked as an interviewer.
+ */
+export function audienceForNext(next: string): Audience {
+  return next === "/interviewer" || next.startsWith("/interviewer/") || next.startsWith("/interviewer?") ? "interviewer" : "candidate";
 }
 
 /** Only same-site relative paths are accepted as a return target. */

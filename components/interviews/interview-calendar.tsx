@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cn } from "@/lib/cn";
 import type { CalendarView, InterviewListItem } from "@/lib/interviews/queries";
 import { addDays, dateKeyIn, daysBetween, formatDayLabel, ORG_TIMEZONE, timeIn } from "@/lib/interviews/time";
+import { FocusCalendar, type FocusEvent } from "./focus-calendar";
 import { InterviewStatusBadge } from "./interview-badges";
 
 /*
@@ -157,57 +158,24 @@ export function InterviewCalendar({
     );
   }
 
-  // Month
+  // Month: a focused-day calendar. Only the fields the client needs are sent.
   const month = date.slice(0, 7);
+  const initial = date; // ?date= (defaults to today), always inside this month
+  const events: FocusEvent[] = items.map((it) => ({
+    id: it.interview_id,
+    startsAt: it.starts_at,
+    endsAt: it.ends_at,
+    timezone: it.timezone,
+    status: it.status,
+    type: it.interview_type,
+    candidate: it.candidate_name,
+    job: it.job_title,
+    round: it.round_name,
+    interviewers: it.interviewer_names,
+  }));
   return (
-    <>
-      <div className="hidden border-t border-line md:block">
-        <div className="grid grid-cols-7 border-b border-line bg-subtle/60">
-          {WEEKDAYS.map((w) => (
-            <div key={w} className="px-2 py-2 text-[0.6875rem] font-semibold tracking-wide text-fg-subtle uppercase">
-              {w}
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {days.map((d, i) => {
-            const list = byDay.get(d) ?? [];
-            const inMonth = d.startsWith(month);
-            return (
-              <div
-                key={d}
-                className={cn("flex min-h-28 min-w-0 flex-col gap-1 border-line p-1.5", i % 7 !== 6 && "border-r", i < days.length - 7 && "border-b", !inMonth && "bg-subtle/40")}
-              >
-                <Link
-                  href={dayHref(query, d)}
-                  className={cn(
-                    "inline-flex size-6 items-center justify-center self-start rounded-full text-xs font-semibold tabular-nums hover:bg-subtle",
-                    d === today ? "bg-brand text-brand-fg hover:bg-brand" : inMonth ? "text-fg" : "text-fg-subtle",
-                  )}
-                  aria-label={`${formatDayLabel(d)}${list.length ? `, ${list.length} interview${list.length === 1 ? "" : "s"}` : ""}`}
-                >
-                  {Number(d.slice(8))}
-                </Link>
-                <ul className="flex flex-col gap-1">
-                  {list.slice(0, 3).map((it) => (
-                    <li key={it.interview_id}>
-                      <EventChip it={it} compact />
-                    </li>
-                  ))}
-                </ul>
-                {list.length > 3 && (
-                  <Link href={dayHref(query, d)} className="px-1 text-[0.6875rem] font-semibold text-brand-ink hover:underline">
-                    +{list.length - 3} more
-                  </Link>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <div className="border-t border-line md:hidden">
-        <Agenda days={days.filter((d) => d.startsWith(month))} byDay={byDay} today={today} emptyText="No interviews this month." />
-      </div>
-    </>
+    <div className="border-t border-line">
+      <FocusCalendar key={`${month}:${initial}`} days={days} month={month} today={today} initial={initial} events={events} />
+    </div>
   );
 }

@@ -16,6 +16,8 @@ import {
   type Recommendation,
   type StoredInterviewType,
 } from "./constants";
+import { getAccountStates } from "./accounts";
+import type { AccountState } from "./constants";
 import { addDays, addMonths, dayStartUtc, isDateKey, startOfMonth, startOfWeek, todayKey } from "./time";
 
 /* ---------- Types ---------- */
@@ -74,6 +76,8 @@ export interface InterviewerOption {
   email: string;
   designation: string;
   department: string | null;
+  /** Has a linked login, so the assignment shows up in their workspace. */
+  has_account?: boolean;
 }
 
 export interface InterviewerRow extends InterviewerOption {
@@ -86,6 +90,11 @@ export interface InterviewerRow extends InterviewerOption {
   upcoming: number;
   completed: number;
   feedback_submitted: number;
+  /** 0011 columns (null / 0 before that migration). */
+  invited_at: string | null;
+  invite_count: number;
+  account_state: AccountState;
+  last_sign_in_at: string | null;
 }
 
 export interface SchedulableApplication {
@@ -302,15 +311,30 @@ export async function listRecentActivity(limit = 8): Promise<ActivityItem[]> {
 
 /* ---------- Interviewers ---------- */
 
-export async function listInterviewers(): Promise<InterviewerRow[]> {
+type OverviewRow = Omit<InterviewerRow, "account_state" | "last_sign_in_at" | "invited_at" | "invite_count"> & { profile_id?: string | null; invited_at?: string | null; invite_count?: number };
+
+async function overviewRows(): Promise<OverviewRow[]> {
   const { data, error } = await getSupabaseAdmin().from("interviewers_overview").select("*").order("is_active", { ascending: false }).order("full_name");
   if (error) throw new Error(`Failed to load interviewers: ${error.message}`);
-  return (data ?? []) as InterviewerRow[];
+  return (data ?? []) as OverviewRow[];
 }
 
+/** HR list, with each linked login's state (invited / active / deactivated). */
+export async function listInterviewers(): Promise<InterviewerRow[]> {
+  const rows = await overviewRows();
+  const states = await getAccountStates(rows.map((r) => r.profile_id ?? null));
+  return rows.map(({ profile_id, ...r }) => {
+    const s = profile_id ? states.get(profile_id) : undefined;
+    return { ...r, invited_at: r.invited_at ?? null, invite_count: r.invite_count ?? 0, account_state: s?.state ?? "none", last_sign_in_at: s?.lastSignInAt ?? null };
+  });
+}
+
+/** Scheduling form options: active interviewers only (no Admin API calls). */
 export async function listActiveInterviewers(): Promise<InterviewerOption[]> {
-  const rows = await listInterviewers();
-  return rows.filter((r) => r.is_active).map(({ interviewer_id, full_name, email, designation, department }) => ({ interviewer_id, full_name, email, designation, department }));
+  const rows = await overviewRows();
+  return rows
+    .filter((r) => r.is_active)
+    .map(({ interviewer_id, full_name, email, designation, department, has_account }) => ({ interviewer_id, full_name, email, designation, department, has_account }));
 }
 
 /* ---------- Scheduling form ---------- */
@@ -400,6 +424,38 @@ export interface FeedbackRecord {
   recommendation: Recommendation;
   submitted_at: string;
   updated_at: string;
+  /** Earlier versions (newest first), from interview_feedback_revisions (0011). Empty when never edited. */
+  revisions: FeedbackRevision[];
+}
+
+export interface FeedbackRevision {
+  revision_number: number;
+  technical_knowledge_rating: number;
+  communication_rating: number;
+  problem_solving_rating: number;
+  experience_rating: number;
+  overall_rating: number;
+  strengths: string;
+  improvement_areas: string;
+  comments: string;
+  recommendation: Recommendation;
+  recorded_at: string;
+}
+
+/** All revisions per feedback; tolerates a database without 0011 (no history yet). */
+async function feedbackRevisions(interviewId: string): Promise<Map<string, (FeedbackRevision & { feedback_id: string })[]>> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("interview_feedback_revisions")
+    .select("feedback_id, revision_number, technical_knowledge_rating, communication_rating, problem_solving_rating, experience_rating, overall_rating, strengths, improvement_areas, comments, recommendation, recorded_at")
+    .eq("interview_id", interviewId)
+    .order("revision_number", { ascending: false });
+  const map = new Map<string, (FeedbackRevision & { feedback_id: string })[]>();
+  if (error) {
+    if (error.code !== "PGRST205" && error.code !== "42P01") throw new Error(error.message);
+    return map;
+  }
+  for (const r of (data ?? []) as (FeedbackRevision & { feedback_id: string })[]) map.set(r.feedback_id, [...(map.get(r.feedback_id) ?? []), r]);
+  return map;
 }
 
 export interface InterviewHistoryEntry {
@@ -474,7 +530,7 @@ export async function getInterviewDetail(interviewId: string): Promise<Interview
   const { data: app, error } = await db.from("applications").select("application_id, candidate_id, job_id, status, resume_id").eq("application_id", interview.application_id).single();
   if (error) throw new Error(error.message);
 
-  const [profile, job, interviewers, feedback, history, rounds, decisions] = await Promise.all([
+  const [profile, job, interviewers, feedback, history, rounds, decisions, revisions] = await Promise.all([
     getCandidateProfile(db, app.candidate_id),
     getJob(app.job_id),
     getAssignedInterviewers(interviewId),
@@ -486,11 +542,12 @@ export async function getInterviewDetail(interviewId: string): Promise<Interview
     db.from("interview_history").select("history_id, action, previous_values, updated_values, reason, performed_by_name, created_at").eq("interview_id", interviewId).order("created_at").order("history_id"),
     db.from("interviews_overview").select(LIST_COLS).eq("application_id", interview.application_id).order("starts_at"),
     db.from("interview_decisions").select("decision_id, interview_id, decision, decision_reason, previous_status, new_status, decided_by_name, decided_at").eq("application_id", interview.application_id).order("decided_at", { ascending: false }),
+    feedbackRevisions(interviewId),
   ]);
   for (const r of [feedback, history, rounds, decisions]) if (r.error) throw new Error(r.error.message);
   if (!profile || !job) return null;
 
-  type FbRaw = Omit<FeedbackRecord, "interviewer_name" | "interviewer_designation"> & { interviewer: { full_name: string; designation: string } | null };
+  type FbRaw = Omit<FeedbackRecord, "interviewer_name" | "interviewer_designation" | "revisions"> & { interviewer: { full_name: string; designation: string } | null };
   return {
     interview,
     application: app as InterviewDetail["application"],
@@ -502,6 +559,8 @@ export async function getInterviewDetail(interviewId: string): Promise<Interview
       ...f,
       interviewer_name: interviewer?.full_name ?? "Interviewer",
       interviewer_designation: interviewer?.designation ?? "",
+      // The newest revision is the current version; keep only the earlier ones.
+      revisions: (revisions.get(f.feedback_id) ?? []).slice(1),
     })),
     history: (history.data ?? []) as InterviewHistoryEntry[],
     rounds: await withAvatars((rounds.data ?? []) as ListRow[]),

@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   Award,
   Briefcase,
   CalendarClock,
@@ -21,17 +22,17 @@ import { Suspense } from "react";
 import { ProfileCompletionCard } from "@/components/candidates/profile/profile-completion-card";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
-import { SoonBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LocalTime } from "@/components/ui/local-time";
 import { SectionError } from "@/components/ui/section-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { listMyApplications, type MyApplication } from "@/lib/applications/portal";
 import { getCandidateProfile, getProfileActivity } from "@/lib/candidates/queries";
 import { fileFormatLabel, formatFileSize } from "@/lib/candidates/storage";
 import type { CandidateProfile, ProfileActivity } from "@/lib/candidates/types";
-import { formatDateUTC } from "@/lib/format";
+import { formatDateUTC, STATUS_META } from "@/lib/format";
 import { requireCandidate } from "@/lib/portal";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -50,41 +51,110 @@ async function Dashboard() {
   if ("error" in auth) return <Alert tone="warning" title="We couldn't open your profile">{auth.error}</Alert>;
   const { client, candidateId } = auth.session;
 
-  const data = await Promise.all([getCandidateProfile(client, candidateId), getProfileActivity(client, candidateId)]).catch((err: unknown) => err as Error);
+  const data = await Promise.all([getCandidateProfile(client, candidateId), getProfileActivity(client, candidateId), listMyApplications(client)]).catch((err: unknown) => err as Error);
   if (data instanceof Error) {
     console.error(data);
     return <SectionError title="Your dashboard could not be loaded" error={data} />;
   }
-  const [profile, activity] = data;
+  const [profile, activity, applications] = data;
   if (!profile) return <Alert tone="warning" title="Profile not found">Please sign out and sign in again.</Alert>;
   const firstName = profile.candidate.full_name.split(" ")[0];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end">
         <Avatar name={profile.candidate.full_name} src={profile.avatarUrl} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="eyebrow">Candidate dashboard</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">Welcome, {firstName}</h1>
-          <p className="text-sm text-fg-muted">Keep your profile and resume up to date so recruiters see your best side.</p>
+          <p className="text-sm font-semibold text-fg-muted">Candidate dashboard</p>
+          <h1 className="mt-1 font-display text-[clamp(2rem,1.4rem+2.4vw,3rem)] leading-[0.95] font-bold tracking-[-0.045em] text-fg">Good to see you, {firstName}.</h1>
         </div>
         <ButtonLink href="/portal/profile" variant="secondary">
           <UserRound className="size-4" aria-hidden /> Edit profile
         </ButtonLink>
-      </div>
+      </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <NextStep hasResume={profile.resumes.length > 0} applications={applications.length} />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <ProfileCompletionCard profile={profile} profileHref="/portal/profile" resumeHref="/portal/resume" />
+          <Applications apps={applications} />
           <ProfileSummary profile={profile} />
-          <RecentUpdates activity={activity} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <ResumeStatus profile={profile} />
           <QuickActions />
+          <RecentUpdates activity={activity} />
         </div>
       </div>
     </div>
+  );
+}
+
+/** One clear next action, from real data: resume first, then applying. */
+function NextStep({ hasResume, applications }: { hasResume: boolean; applications: number }) {
+  if (hasResume && applications > 0) return null;
+  const step = !hasResume
+    ? { title: "Upload your resume", text: "Recruiters read it, and you need one to apply. PDF or DOCX, private to HireWise recruiters.", href: "/portal/resume", cta: "Upload resume", icon: UploadCloud }
+    : { title: "Apply for your first role", text: "Your resume is in. Find an open role that fits and apply with it in a few clicks.", href: "/portal/jobs", cta: "Browse open roles", icon: Search };
+  return (
+    <section aria-label="Next step" className="flex flex-col gap-4 neon-panel relative overflow-hidden rounded-3xl p-6 sm:flex-row sm:items-center sm:gap-6 sm:p-7">
+      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20">
+        <step.icon className="size-6" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-white/65">Your next step</p>
+        <p className="font-display text-2xl font-bold tracking-[-0.03em]">{step.title}</p>
+        <p className="mt-1 max-w-xl text-sm text-white/75">{step.text}</p>
+      </div>
+      <Link href={step.href} className="group inline-flex h-11 shrink-0 items-center gap-2 self-start rounded-full bg-white px-5 text-sm font-semibold text-[#3a138f] shadow-[0_10px_28px_-12px_rgba(0,0,0,0.55)] transition-transform duration-150 active:scale-[0.97] sm:self-auto">
+        {step.cta} <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+      </Link>
+    </section>
+  );
+}
+
+/** The candidate's own applications (RLS-scoped view), newest first. */
+function Applications({ apps }: { apps: MyApplication[] }) {
+  return (
+    <Card as="section" aria-labelledby="apps-title">
+      <CardHeader
+        title={<span id="apps-title">Your applications</span>}
+        description={apps.length ? `${apps.length} application${apps.length === 1 ? "" : "s"}` : "You haven't applied yet"}
+        action={
+          apps.length > 0 ? (
+            <Link href="/portal/applications" className="text-xs font-semibold whitespace-nowrap text-brand-ink hover:underline">
+              Track all
+            </Link>
+          ) : undefined
+        }
+      />
+      {apps.length === 0 ? (
+        <EmptyState icon={<ClipboardList />} title="No applications yet" description="When you apply for a role, its progress appears here." action={<ButtonLink href="/portal/jobs" size="sm" variant="secondary">Browse open roles</ButtonLink>} className="py-8" />
+      ) : (
+        <ol className="mt-3 divide-y divide-line border-t border-line">
+          {apps.slice(0, 4).map((a) => {
+            const meta = STATUS_META[a.status];
+            return (
+              <li key={a.application_id}>
+                <Link href="/portal/applications" className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-subtle sm:px-6">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-fg">{a.job_title}</span>
+                    <span className="block truncate text-xs text-fg-subtle">
+                      {a.department} · applied {formatDateUTC(a.applied_at)}
+                    </span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-fg">
+                    <span className="size-2 rounded-full" style={{ background: meta.color }} aria-hidden />
+                    {meta.candidateLabel}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Card>
   );
 }
 
@@ -176,38 +246,26 @@ function RecentUpdates({ activity }: { activity: ProfileActivity[] }) {
 }
 
 function QuickActions() {
-  const live = [
+  const actions = [
+    { label: "Browse open roles", href: "/portal/jobs", icon: Search },
+    { label: "Track my applications", href: "/portal/applications", icon: ClipboardList },
+    { label: "View my interviews", href: "/portal/interviews", icon: CalendarClock },
     { label: "Edit my profile", href: "/portal/profile", icon: UserRound },
     { label: "Manage my resume", href: "/portal/resume", icon: FileUser },
-  ];
-  const soon = [
-    { label: "Browse jobs", icon: Search },
-    { label: "Track my applications", icon: ClipboardList },
-    { label: "View interviews", icon: CalendarClock },
   ];
   return (
     <Card as="section" aria-labelledby="qa-title">
       <CardHeader title={<span id="qa-title">Quick actions</span>} />
-      <ul className="grid gap-1 p-3">
-        {live.map(({ label, href, icon: Icon }) => (
+      <ul className="grid gap-0.5 p-2.5">
+        {actions.map(({ label, href, icon: Icon }) => (
           <li key={label}>
-            <Link href={href} className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold text-fg transition-colors hover:bg-subtle">
-              <span className="inline-flex size-8 items-center justify-center rounded-lg border border-brand/20 bg-brand-soft text-brand-ink">
+            <Link href={href} className="group flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold text-fg transition-colors hover:bg-subtle">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand-soft text-brand-ink">
                 <Icon className="size-4" aria-hidden />
               </span>
               {label}
+              <ArrowRight className="ml-auto size-4 text-fg-subtle opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
             </Link>
-          </li>
-        ))}
-        {soon.map(({ label, icon: Icon }) => (
-          <li key={label}>
-            <span aria-disabled="true" title="Coming in a later phase" className="flex cursor-not-allowed items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold text-fg-subtle">
-              <span className="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-subtle">
-                <Icon className="size-4" aria-hidden />
-              </span>
-              {label}
-              <SoonBadge className="ml-auto" />
-            </span>
           </li>
         ))}
       </ul>

@@ -2,7 +2,8 @@ import { MessageSquareText } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LocalTime } from "@/components/ui/local-time";
 import { RATING_CRITERIA, RECOMMENDATION_META, RECOMMENDATIONS } from "@/lib/interviews/constants";
-import type { AssignedInterviewer, FeedbackRecord } from "@/lib/interviews/queries";
+import type { AssignedInterviewer, FeedbackRecord, FeedbackRevision } from "@/lib/interviews/queries";
+import { Disclosure, DisclosureGroup } from "@/components/ui/disclosure";
 import { FeedbackRecommendationBadge, RatingPips } from "./interview-badges";
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -82,15 +83,16 @@ export function FeedbackSummary({ feedback, interviewers }: { feedback: Feedback
             </dl>
             <div className="mt-3 grid gap-3 text-sm md:grid-cols-2">
               <TextBlock title="Strengths" text={f.strengths} />
-              <TextBlock title="Areas for improvement" text={f.improvement_areas} />
-              <TextBlock title="Additional comments" text={f.comments} className="md:col-span-2" />
+              <TextBlock title="Weaknesses" text={f.improvement_areas} />
+              <TextBlock title="Interview notes" text={f.comments} className="md:col-span-2" />
             </div>
+            {f.revisions.length > 0 && <RevisionHistory revisions={f.revisions} />}
           </li>
         ))}
       </ul>
       {pending.length > 0 && <p className="text-xs text-fg-subtle">Still waiting for: {pending.map((p) => p.full_name).join(", ")}.</p>}
       <p className="text-xs text-fg-subtle">
-        Internal — never shown to candidates. Recommendation scale: {RECOMMENDATIONS.map((r) => RECOMMENDATION_META[r].label).join(" · ")}.
+        Internal — never shown to candidates or other interviewers. Recommendations are advice; the hiring decision is yours. Scale: {RECOMMENDATIONS.map((r) => RECOMMENDATION_META[r].label).join(" · ")}.
       </p>
     </div>
   );
@@ -102,6 +104,38 @@ function TextBlock({ title, text, className }: { title: string; text: string; cl
     <div className={className}>
       <p className="text-xs font-semibold text-fg-subtle">{title}</p>
       <p className="mt-0.5 whitespace-pre-line text-fg-muted">{text}</p>
+    </div>
+  );
+}
+
+/** Earlier versions of one interviewer's feedback (they may edit until the final decision). */
+function RevisionHistory({ revisions }: { revisions: FeedbackRevision[] }) {
+  return (
+    <div className="mt-4">
+      <DisclosureGroup>
+        <Disclosure title={`Edit history (${revisions.length} earlier version${revisions.length === 1 ? "" : "s"})`}>
+          <ol className="flex flex-col gap-3">
+            {revisions.map((r) => (
+              <li key={r.revision_number} className="rounded-lg border border-line p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-fg-subtle">
+                    Version {r.revision_number} · <LocalTime iso={r.recorded_at} />
+                  </span>
+                  <FeedbackRecommendationBadge value={r.recommendation} />
+                </div>
+                <p className="mt-1.5 text-xs text-fg-muted">
+                  {RATING_CRITERIA.map((c) => `${c.label} ${r[c.key]}/5`).join(" · ")}
+                </p>
+                <div className="mt-2 grid gap-2 md:grid-cols-2">
+                  <TextBlock title="Strengths" text={r.strengths} />
+                  <TextBlock title="Weaknesses" text={r.improvement_areas} />
+                  <TextBlock title="Interview notes" text={r.comments} className="md:col-span-2" />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Disclosure>
+      </DisclosureGroup>
     </div>
   );
 }

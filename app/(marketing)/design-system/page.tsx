@@ -2,7 +2,8 @@ import { Inbox, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
-import { ModalDemo, SwitchDemo } from "@/components/design-system/interactive-demos";
+import { ModalDemo, ProgressRingDemo, SegmentedDemo, SwitchDemo, TabsDemo } from "@/components/design-system/interactive-demos";
+import { DemoCalendar } from "@/components/marketing/landing/demo-calendar";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { AiBadge, Badge, ScoreBadge, SoonBadge, StatusBadge } from "@/components/ui/badge";
@@ -44,12 +45,14 @@ const SWATCHES: { group: string; tokens: { name: string; varName: string; text?:
     ],
   },
   {
-    group: "Brand & AI",
+    group: "Brand, AI & neon accent",
     tokens: [
       { name: "brand", varName: "--brand", text: "--brand-fg" },
       { name: "brand-soft", varName: "--brand-soft", text: "--brand-ink" },
-      { name: "ai", varName: "--ai", text: "--canvas" },
+      { name: "ai", varName: "--ai", text: "--ai-fg" },
       { name: "ai-soft", varName: "--ai-soft", text: "--ai-ink" },
+      { name: "pink", varName: "--pink", text: "--brand-fg" },
+      { name: "pink-soft", varName: "--pink-soft", text: "--pink-ink" },
     ],
   },
   {
@@ -64,8 +67,9 @@ const SWATCHES: { group: string; tokens: { name: string; varName: string; text?:
 ];
 
 const TYPE_SCALE = [
-  { label: "Display", className: "text-5xl font-extrabold tracking-[-0.035em]", sample: "Hire wisely." },
-  { label: "Heading 1", className: "text-[1.75rem] font-bold tracking-tight", sample: "Recruitment dashboard" },
+  { label: "Giant (Archivo, width 125)", className: "hw-giant text-6xl text-fg", sample: "Talent" },
+  { label: "Display (Archivo)", className: "font-display text-5xl font-bold tracking-[-0.045em]", sample: "Where talent meets intelligent hiring." },
+  { label: "Heading 1 (Archivo)", className: "font-display text-[2rem] font-semibold tracking-[-0.03em]", sample: "Recruitment dashboard" },
   { label: "Heading 2", className: "text-xl font-bold tracking-tight", sample: "Create a job posting" },
   { label: "Title", className: "text-[0.9375rem] font-semibold", sample: "Pipeline status" },
   { label: "Body", className: "text-sm text-fg-muted", sample: "Review AI-screened applicants, make decisions and book interviews." },
@@ -78,11 +82,33 @@ export default function DesignSystemPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
       <p className="eyebrow">Foundation</p>
-      <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-fg">HireWise design system</h1>
+      <h1 className="font-display mt-2 text-4xl font-bold tracking-[-0.035em] text-fg">HireWise design system</h1>
       <p className="mt-3 max-w-2xl text-fg-muted">
-        Tokens and components shared by the marketing site, the HR workspace and the candidate portal. Toggle the
-        theme in the header to review every element in dark mode.
+        &ldquo;Night Shift&rdquo;: tokens and components shared by the public site and the HR, interviewer and candidate
+        workspaces. White is the default theme; toggle it in the header to review every element in dark mode. Electric
+        purple is for people and primary actions, electric blue is reserved for AI, and pink is the neon accent. The
+        neon gradient (purple → blue → pink) is kept for focal moments: hero type, the profile gauge, the calendar&apos;s
+        selected day and the closing wordmark. Motion tokens: micro 160ms, state 240ms, entrances 520ms on an expo-out
+        curve; everything respects reduced motion.
       </p>
+
+      <Section title="Motion components">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="flex flex-col gap-6 p-6">
+            <p className="text-sm font-semibold text-fg">HUD gauge (profile completion)</p>
+            <ProgressRingDemo />
+          </Card>
+          <Card className="flex flex-col gap-6 p-6">
+            <p className="text-sm font-semibold text-fg">Sliding tabs and segmented control</p>
+            <TabsDemo />
+            <SegmentedDemo />
+          </Card>
+        </div>
+        <Card className="mt-6 overflow-hidden">
+          <p className="border-b border-line px-6 py-3.5 text-sm font-semibold text-fg">Focus calendar (sample interviews)</p>
+          <DemoCalendar />
+        </Card>
+      </Section>
 
       <Section title="Brand">
         <Card className="flex flex-wrap items-center gap-8 p-6">
@@ -97,7 +123,7 @@ export default function DesignSystemPage() {
           </div>
           <p className="max-w-sm text-sm text-fg-muted">
             The mark is an <strong className="text-fg">H</strong> whose crossbar rises into a check: a hire, approved.
-            Set in Plus Jakarta Sans Bold with tight tracking; “Wise” takes the brand colour.
+            The tile runs from electric purple (people) to electric blue (AI). The wordmark is set in Archivo; “Wise” carries the same gradient. Interface text is Geist.
           </p>
         </Card>
       </Section>

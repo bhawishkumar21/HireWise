@@ -1,10 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Archivo, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+/* Interface type: Geist — product-grade, compact, highly legible in tables. */
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
+  display: "swap",
+});
+
+/* Display type: Archivo with its width axis — condensed for kinetic headlines,
+   expanded for the oversized editorial words on the public site. */
+const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  axes: ["wdth"],
   display: "swap",
 });
 
@@ -15,21 +25,21 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "HireWise — AI-powered recruitment", template: "%s · HireWise" },
+  title: { default: "HireWise — AI-assisted recruitment", template: "%s · HireWise" },
   description:
-    "HireWise is an AI-powered applicant tracking system for job management, resume screening, pipelines and interviews.",
+    "HireWise is an AI-assisted recruitment workspace for HR teams, interviewers and candidates: jobs, resume screening, pipelines, interviews and hiring decisions.",
   applicationName: "HireWise",
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f7f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0e0c" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f5fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#050509" },
   ],
 };
 
-/** Runs before first paint: stored choice → OS preference → light. */
-const themeScript = `(function(){try{var t=localStorage.getItem("hirewise-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+/** Runs before first paint: stored choice → light (HireWise's default theme). */
+const themeScript = `(function(){try{var t=localStorage.getItem("hirewise-theme");if(t!=="light"&&t!=="dark"){t="light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -37,7 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="light"
       suppressHydrationWarning
-      className={`${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`${geist.variable} ${archivo.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

@@ -49,7 +49,7 @@ export function MobileDrawer({ label, side = "left", children, className }: Mobi
         aria-label={label}
         className={cn(
           "m-0 h-dvh max-h-none w-[min(20rem,calc(100%-3rem))] max-w-none border-line bg-surface p-0 text-fg shadow-lg",
-          side === "left" ? "mr-auto border-r" : "ml-auto border-l",
+          side === "left" ? "drawer-left mr-auto border-r" : "drawer-right ml-auto border-l",
         )}
       >
         <div className="flex h-full flex-col">

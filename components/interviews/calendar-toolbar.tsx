@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useUrlParams } from "@/components/filters/use-url-params";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/sliding-tabs";
 import { cn } from "@/lib/cn";
 import type { CalendarView } from "@/lib/interviews/queries";
 import { addDays, addMonths, isDateKey } from "@/lib/interviews/time";
@@ -42,22 +43,7 @@ export function CalendarToolbar({ view, date, today, title }: { view: CalendarVi
           aria-label="Go to date"
           className="control h-9 w-auto px-2.5 text-[0.8125rem]"
         />
-        <div role="group" aria-label="Calendar view" className="inline-flex rounded-lg border border-line-strong bg-surface p-0.5">
-          {VIEWS.map((v) => (
-            <button
-              key={v.value}
-              type="button"
-              aria-pressed={view === v.value}
-              onClick={() => set({ view: v.value === "month" ? null : v.value })}
-              className={cn(
-                "h-8 rounded-md px-3 text-[0.8125rem] font-semibold transition-colors",
-                view === v.value ? "bg-brand-soft text-brand-ink" : "text-fg-muted hover:text-fg",
-              )}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl options={VIEWS} value={view} onChange={(v) => set({ view: v === "month" ? null : v })} label="Calendar view" />
       </div>
     </div>
   );

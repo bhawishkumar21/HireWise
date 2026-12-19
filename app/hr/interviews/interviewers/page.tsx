@@ -30,9 +30,10 @@ export default function InterviewersPage() {
         }
       />
       <InterviewsTabs />
-      <Alert tone="info" title="Giving an interviewer a login">
-        Create a user with the same email in Supabase → Authentication → Users (tick “Auto confirm”). They sign in at <strong className="text-fg">/interviewer-sign-in</strong> and are
-        linked automatically. Interviewers can&apos;t manage jobs, see unrelated candidates, change pipeline stages, read HR notes or make hiring decisions.
+      <Alert tone="info" title="Interviewer logins">
+        Use <strong className="text-fg">Invite</strong> to e-mail an interviewer a link that lets them choose their own password; afterwards they sign in at{" "}
+        <strong className="text-fg">/interviewer-sign-in</strong>. Deactivating an interviewer removes their access on their next request. Interviewers can&apos;t manage jobs, see
+        unrelated candidates, change pipeline stages, read HR notes or make hiring decisions.
       </Alert>
       <Card as="section" aria-label="Interviewers" className="overflow-hidden pb-2">
         <Suspense fallback={<Skeleton className="m-5 h-72 rounded-xl" />}>

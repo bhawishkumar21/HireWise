@@ -5,148 +5,103 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useLayoutEffect } from "react";
 
 /*
- * All landing-page motion, in one place (gsap-web + accessible-animation skills).
+ * Scroll-driven landing motion, in one place (gsap-web + accessible-animation).
+ * The hero, kinetic type, role panels and CTA title manage their own motion.
  *
- *   Hero  — headline words, copy, CTAs and frame enter with CSS on first paint;
- *           then GSAP plays one orchestrated story inside the board:
- *           the board settles, the AI score fills, Sara's card moves from
- *           Screening to Shortlisted, then the "email queued" notice appears.
- *   Scroll — feature tiles reveal in batches, the workflow line fills as you
- *           read, AI connectors draw in, the hero background drifts slightly.
+ *   Journey  — the line fills with scroll (scaleX on desktop, scaleY below);
+ *              steps light up as the line reaches them.
+ *   Reveals  — [data-reveal] blocks rise in, batched (one trigger per batch).
+ *   Screening — the resume is scanned, steps tick, bars and the ring fill.
+ *   Board    — the talent-board columns drift at slightly different speeds.
+ *   Hero     — the neon aura sinks slightly as the hero scrolls away.
+ * Section titles (BlurTitle), the five-step audience story, the hero
+ * recruitment flow, the integration arc, the feedback deck and the closing
+ * wordmark own their motion.
  *
- * Only transform/opacity/stroke-dashoffset are animated (60fps-animation skill).
- * Reduced motion: nothing moves; steps still highlight (colour only) and every
- * element is visible immediately. No smooth-scroll hijacking, no pinning.
- * Framer Motion is not used, so GSAP is the only thing writing transforms.
+ * transform/opacity/stroke-dashoffset only (60fps-animation). No pinning and
+ * no scroll hijacking. Reduced motion: everything is shown in its final state.
  */
 export function LandingMotion() {
   useLayoutEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
-    const html = document.documentElement;
     const all = (name: string) => gsap.utils.toArray<HTMLElement>(`[data-hw="${name}"]`);
     const one = (name: string) => document.querySelector<HTMLElement>(`[data-hw="${name}"]`);
 
     const mm = gsap.matchMedia();
-    mm.add({ motion: "(prefers-reduced-motion: no-preference)", reduce: "(prefers-reduced-motion: reduce)" }, (ctx) => {
-      const { motion } = ctx.conditions as { motion: boolean; reduce: boolean };
-      const steps = all("step");
+    mm.add(
+      {
+        motion: "(prefers-reduced-motion: no-preference)",
+        reduce: "(prefers-reduced-motion: reduce)",
+        desktop: "(min-width: 1024px)",
+      },
+      (ctx) => {
+        const { motion, desktop } = ctx.conditions as { motion: boolean; desktop: boolean };
+        const steps = all(desktop ? "journey-step" : "journey-step-m");
+        const line = one(desktop ? "journey-line-x" : "journey-line-y");
 
-      if (!motion) {
-        html.classList.add("hw-ready");
-        gsap.set(all("connector"), { strokeDashoffset: 0 });
-        gsap.set(one("steps-progress"), { scaleY: 1 });
-        steps.forEach((step) => ScrollTrigger.create({ trigger: step, start: "top 65%", toggleClass: "is-active" }));
-        return;
-      }
+        if (!motion) {
+          steps.forEach((s) => s.classList.add("is-active"));
+          gsap.set(line, desktop ? { scaleX: 1 } : { scaleY: 1 });
+          return;
+        }
 
-      /* ---------------- Hero board story ----------------
-         The headline, copy and frame animate with CSS on first paint. GSAP
-         only tells the story inside the board — and skips it when the page
-         was slow to become interactive, so nothing already visible is hidden
-         again (the CSS failsafe has revealed the finished board by then). */
-      // Clock = the frame's own CSS entrance (restarts on client-side navigation too).
-      const frameAnim = document.querySelector<HTMLElement>(".hw-frame.hw-fade-up")?.getAnimations()[0];
-      const elapsed = frameAnim ? Number(frameAnim.currentTime ?? 0) / 1000 : 0;
-      const late = elapsed > 2;
-      const mover = one("mover");
-      const ring = one("ring");
-      const score = one("score");
-      const scoreTo = Number(score?.dataset.value ?? 0);
-      const counter = { v: 0 };
-
-      // Where Sara's card starts: just under the last card in Screening.
-      const list = one("screening-list");
-      const lastInList = list?.lastElementChild as HTMLElement | null;
-      let from = { x: 0, y: 0 };
-      if (mover && lastInList && lastInList.offsetParent !== null) {
-        const a = lastInList.getBoundingClientRect();
-        const b = mover.getBoundingClientRect();
-        from = { x: a.left - b.left, y: a.bottom + 8 - b.top };
-      }
-
-      // Start as the CSS frame entrance settles (it has a 0.56s delay and lasts 0.8s).
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" }, delay: Math.max(0, 0.85 - elapsed), paused: late });
-      tl.fromTo(all("col"), { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.06 })
-        .fromTo(all("card"), { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, stagger: 0.04 }, "-=0.45")
-        .fromTo(mover, { x: from.x, y: from.y, autoAlpha: 0 }, { x: from.x, y: from.y, autoAlpha: 1, duration: 0.4 }, "<0.15")
-        .fromTo(all("ai-panel"), { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6 }, "-=0.25")
-        .fromTo(ring, { strokeDashoffset: 100 }, { strokeDashoffset: 100 - scoreTo, duration: 0.9, ease: "power2.out" }, "<0.1")
-        .fromTo(
-          counter,
-          { v: 0 },
-          {
-            v: scoreTo,
-            duration: 0.9,
-            ease: "power2.out",
-            onUpdate: () => {
-              if (score) score.textContent = String(Math.round(counter.v));
+        /* ---------- Journey ---------- */
+        const n = steps.length;
+        gsap.fromTo(line, desktop ? { scaleX: 0 } : { scaleY: 0 }, {
+          ...(desktop ? { scaleX: 1 } : { scaleY: 1 }),
+          ease: "none",
+          scrollTrigger: {
+            trigger: one("journey"),
+            start: desktop ? "top 70%" : "top 75%",
+            end: desktop ? "bottom 45%" : "bottom 60%",
+            scrub: 0.6,
+            onUpdate: (self) => {
+              const reached = Math.floor(self.progress * (n - 1) + 0.35);
+              steps.forEach((s, i) => s.classList.toggle("is-active", i <= reached && self.progress > 0.02));
             },
           },
-          "<",
-        )
-        // Shortlist: lift, travel, settle.
-        .to(mover, { rotate: -2, scale: 1.03, duration: 0.22, ease: "power2.out" }, "+=0.1")
-        .to(mover, { x: 0, y: 0, duration: 0.8, ease: "power3.inOut" })
-        .to(mover, { rotate: 0, scale: 1, duration: 0.35, ease: "back.out(2)" }, "-=0.2")
-        .fromTo(all("toast"), { y: -10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "back.out(1.6)" }, "-=0.1");
+        });
 
-      // Initial states are set (immediateRender); hand control from CSS to GSAP.
-      // When late, jump to the end state instead of replaying the story.
-      if (late) tl.progress(1);
-      html.classList.add("hw-ready");
+        /* ---------- Section reveals ---------- */
+        const reveals = all("reveal");
+        gsap.set(reveals, { y: 36, autoAlpha: 0 });
+        ScrollTrigger.batch(reveals, {
+          start: "top 86%",
+          once: true,
+          onEnter: (batch) => gsap.to(batch, { y: 0, autoAlpha: 1, duration: 0.9, ease: "power3.out", stagger: 0.1, overwrite: true }),
+        });
 
-      /* ---------------- Scroll ---------------- */
+        /* ---------- AI screening demo ---------- */
+        const ring = one("score-ring");
+        const ringTo = Number(ring?.getAttribute("stroke-dashoffset") ?? 0);
+        const scan = gsap.timeline({ scrollTrigger: { trigger: one("scan"), start: "top 75%", once: true } });
+        scan
+          .fromTo(one("scan-beam"), { autoAlpha: 0, yPercent: -100 }, { autoAlpha: 1, yPercent: 900, duration: 1.2, ease: "power1.inOut" })
+          .to(one("scan-beam"), { autoAlpha: 0, duration: 0.2 })
+          .fromTo(all("scan-step"), { x: -10, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.45, stagger: 0.18, ease: "power2.out" }, 0.3)
+          .fromTo(all("crit-bar"), { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.08, ease: "power3.out" }, 0.6)
+          .fromTo(ring, { strokeDashoffset: 100 }, { strokeDashoffset: ringTo, duration: 1.1, ease: "power2.out" }, 0.6);
 
-      // Hero background drifts a little slower than the page (Tier 1: motion only).
-      gsap.to(one("hero-bg"), {
-        yPercent: 12,
-        ease: "none",
-        scrollTrigger: { trigger: one("hero-bg")?.parentElement, start: "top top", end: "bottom top", scrub: true },
-      });
+        /* ---------- Hero aura (Tier 1) ---------- */
+        const hero = one("hero");
+        gsap.to(one("aura"), { yPercent: 18, ease: "none", scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
 
-      // Feature tiles: one batched reveal, not a trigger per element.
-      const tiles = all("tile");
-      gsap.set(tiles, { y: 32, autoAlpha: 0 });
-      ScrollTrigger.batch(tiles, {
-        start: "top 88%",
-        once: true,
-        onEnter: (batch) => gsap.to(batch, { y: 0, autoAlpha: 1, duration: 0.75, ease: "power3.out", stagger: 0.08, overwrite: true }),
-      });
-
-      // Workflow: the line fills with reading progress; each step lights up when reached.
-      gsap.fromTo(
-        one("steps-progress"),
-        { scaleY: 0 },
-        { scaleY: 1, ease: "none", scrollTrigger: { trigger: one("steps"), start: "top 65%", end: "bottom 65%", scrub: 0.6 } },
-      );
-      steps.forEach((step) => ScrollTrigger.create({ trigger: step, start: "top 65%", toggleClass: "is-active" }));
-
-      // AI diagram: connectors draw from resume to profile.
-      const connectors = all("connector");
-      gsap.set(connectors, { strokeDashoffset: 1 });
-      gsap.to(connectors, {
-        strokeDashoffset: 0,
-        duration: 0.9,
-        ease: "power2.inOut",
-        stagger: 0.12,
-        scrollTrigger: { trigger: one("ai-visual"), start: "top 75%", once: true },
-      });
-
-      // Dashboard preview: a single gentle rise.
-      gsap.fromTo(
-        one("preview"),
-        { y: 48, autoAlpha: 0 },
-        { y: 0, autoAlpha: 1, duration: 1, ease: "expo.out", scrollTrigger: { trigger: one("preview"), start: "top 85%", once: true } },
-      );
-    });
+        /* ---------- Talent board drift (Tier 1: motion users only) ---------- */
+        all("board-col").forEach((col) => {
+          const speed = Number(col.dataset.speed ?? 0);
+          gsap.fromTo(
+            col,
+            { yPercent: speed },
+            { yPercent: -speed, ease: "none", scrollTrigger: { trigger: col.parentElement, start: "top bottom", end: "bottom top", scrub: 1 } },
+          );
+        });
+      },
+    );
 
     // Fonts can change line breaks and section heights after first layout.
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
 
-    return () => {
-      mm.revert();
-      html.classList.remove("hw-ready");
-    };
+    return () => mm.revert();
   }, []);
 
   return null;

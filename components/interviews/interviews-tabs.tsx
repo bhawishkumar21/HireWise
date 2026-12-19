@@ -1,10 +1,9 @@
 "use client";
 
 import { CalendarDays, LayoutList, UsersRound } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { cn } from "@/lib/cn";
+import { SlidingTabsNav } from "@/components/ui/sliding-tabs";
 
 const TABS = [
   { href: "/hr/interviews", label: "List", icon: LayoutList, exact: true },
@@ -12,10 +11,10 @@ const TABS = [
   { href: "/hr/interviews/interviewers", label: "Interviewers", icon: UsersRound, exact: false },
 ];
 
-/** Sub-navigation for the Interviews section. */
+/** Sub-navigation for the Interviews section (sliding indicator). */
 export function InterviewsTabs() {
   return (
-    <Suspense fallback={<TabsView active={null} />}>
+    <Suspense fallback={<SlidingTabsNav tabs={TABS} label="Interviews sections" active={null} />}>
       <ActiveTabs />
     </Suspense>
   );
@@ -24,29 +23,5 @@ export function InterviewsTabs() {
 function ActiveTabs() {
   const path = usePathname();
   const active = TABS.find((t) => (t.exact ? path === t.href : path.startsWith(t.href)))?.href ?? null;
-  return <TabsView active={active} />;
-}
-
-function TabsView({ active }: { active: string | null }) {
-  return (
-    <nav aria-label="Interviews sections" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
-      {TABS.map((t) => {
-        const on = t.href === active;
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={on ? "page" : undefined}
-            className={cn(
-              "relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-sm font-semibold transition-colors",
-              on ? "text-brand-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-brand" : "text-fg-muted hover:text-fg",
-            )}
-          >
-            <t.icon className="size-4" aria-hidden />
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
+  return <SlidingTabsNav tabs={TABS} label="Interviews sections" active={active} />;
 }

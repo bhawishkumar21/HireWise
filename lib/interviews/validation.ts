@@ -92,16 +92,22 @@ export type DecisionInput = z.output<typeof decisionSchema>;
 const rating = (label: string) =>
   z.number({ error: `Rate ${label}` }).int({ error: `Rate ${label}` }).min(1, { error: `Rate ${label} from 1 to 5` }).max(5, { error: `Rate ${label} from 1 to 5` });
 
+/** Postgres timestamptz as PostgREST returns it, e.g. 2026-12-18T10:00:00.123456+00:00. */
+const PG_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
+/** Mirrors submit_interview_feedback() (0011). */
 export const feedbackSchema = z.object({
-  technical_knowledge_rating: rating("technical knowledge"),
-  communication_rating: rating("communication skills"),
-  problem_solving_rating: rating("problem-solving ability"),
+  technical_knowledge_rating: rating("technical skills"),
+  communication_rating: rating("communication"),
+  problem_solving_rating: rating("problem-solving"),
   experience_rating: rating("relevant experience"),
-  overall_rating: rating("overall performance"),
-  strengths: text(4000, "Strengths").optional().default(""),
-  improvement_areas: text(4000, "Areas for improvement").optional().default(""),
-  comments: text(4000, "Comments").optional().default(""),
-  recommendation: z.enum(RECOMMENDATIONS, { error: "Choose an overall recommendation" }),
+  overall_rating: rating("the overall performance"),
+  strengths: z.string().trim().min(3, { error: "Describe the candidate's strengths" }).max(4000, { error: "Strengths must be 4,000 characters or fewer" }),
+  improvement_areas: z.string().trim().min(3, { error: "Describe the candidate's weaknesses (write “None noted” if there were none)" }).max(4000, { error: "Weaknesses must be 4,000 characters or fewer" }),
+  comments: z.string().trim().min(20, { error: "Add your interview notes (at least 20 characters)" }).max(4000, { error: "Notes must be 4,000 characters or fewer" }),
+  recommendation: z.enum(RECOMMENDATIONS, { error: "Choose a recommendation" }),
+  /** null for a first submission; the version being edited otherwise (stale edits are refused). */
+  expected_updated_at: z.string().regex(PG_TIMESTAMP, { error: "Invalid version" }).nullable().optional().default(null),
 });
 export type FeedbackInput = z.output<typeof feedbackSchema>;
 
@@ -118,5 +124,7 @@ export const interviewerSchema = z.object({
   is_active: z.boolean().optional().default(true),
   /** Interview scheduled / rescheduled e-mails (Phase 7). */
   email_notifications: z.boolean().optional().default(true),
+  /** Create only: e-mail the login invitation right away. */
+  send_invite: z.boolean().optional().default(false),
 });
 export type InterviewerInput = z.output<typeof interviewerSchema>;

@@ -3,6 +3,7 @@ import { readJson } from "@/lib/applications/api";
 import { isUuid } from "@/lib/list-params";
 import { requireInterviewerApi } from "@/lib/interviews/interviewer";
 import { feedbackSchema } from "@/lib/interviews/validation";
+import { sameOriginOr403 } from "@/lib/request-guard";
 import { fieldErrorsOf } from "@/lib/validation";
 
 /**
@@ -11,6 +12,8 @@ import { fieldErrorsOf } from "@/lib/validation";
  * resolves the interviewer from the session and checks the assignment.
  */
 export async function PUT(request: Request, ctx: RouteContext<"/api/interviewer/interviews/[interviewId]/feedback">) {
+  const refused = sameOriginOr403(request);
+  if (refused) return refused;
   const session = await requireInterviewerApi();
   if (session instanceof Response) return session;
   const { interviewId } = await ctx.params;
@@ -31,7 +34,14 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/interviewer/
     p_improvement_areas: f.improvement_areas,
     p_comments: f.comments,
     p_recommendation: f.recommendation,
+    p_expected_updated_at: f.expected_updated_at,
   });
-  if (error) return postgresErrorResponse(error, "interviewer:feedback");
+  if (error) {
+    // Already submitted / changed elsewhere: tell the form to reload instead of overwriting.
+    if (error.code === "HR409" && (error.hint === "feedback_exists" || error.hint === "feedback_stale")) {
+      return Response.json({ error: error.message, conflict: error.hint }, { status: 409 });
+    }
+    return postgresErrorResponse(error, "interviewer:feedback");
+  }
   return Response.json(data);
 }

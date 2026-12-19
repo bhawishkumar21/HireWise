@@ -69,13 +69,21 @@ function NavLinkView({ item, variant = "sidebar", onNavigate, active }: NavLinkP
       aria-current={active ? "page" : undefined}
       className={cn(
         base,
-        active ? "bg-brand-soft text-brand-ink" : "text-fg-muted hover:bg-subtle hover:text-fg",
+        active
+          ? "bg-[linear-gradient(90deg,var(--brand-soft),transparent)] font-semibold text-fg"
+          : "text-fg-muted hover:bg-subtle hover:text-fg",
       )}
     >
       {variant === "sidebar" && active && (
-        <span className="absolute top-1.5 bottom-1.5 -left-3 w-1 rounded-r-full bg-brand" aria-hidden />
+        <span
+          className="absolute top-1.5 bottom-1.5 -left-3 w-1 origin-center rounded-r-full bg-[linear-gradient(180deg,var(--brand),var(--ai))] shadow-[var(--glow-brand)] motion-safe:animate-[grow-y_0.32s_var(--ease-out)]"
+          aria-hidden
+        />
       )}
-      <Icon className="size-4 shrink-0" aria-hidden />
+      {variant === "bar" && active && (
+        <span className="absolute inset-x-3 -bottom-[13px] h-0.5 origin-center rounded-full bg-[linear-gradient(90deg,var(--brand),var(--ai),var(--pink))] motion-safe:animate-[grow-x_0.32s_var(--ease-out)]" aria-hidden />
+      )}
+      <Icon className={cn("size-4 shrink-0 transition-colors", active && "text-brand-ink")} aria-hidden />
       <span className="truncate">{item.label}</span>
     </Link>
   );

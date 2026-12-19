@@ -1,10 +1,10 @@
 import {
-  Bell,
   BriefcaseBusiness,
   CalendarClock,
   ChartPie,
   ClipboardList,
   FileUser,
+  KeyRound,
   Gavel,
   LayoutDashboard,
   ScrollText,
@@ -76,16 +76,12 @@ export const CANDIDATE_NAV: NavItem[] = [
 export const INTERVIEWER_NAV: NavSection[] = [
   {
     title: "Interviews",
-    items: [{ label: "My interviews", href: "/interviewer/interviews", icon: CalendarClock, status: "live" }],
+    items: [
+      { label: "My interviews", href: "/interviewer/interviews", icon: CalendarClock, status: "live" },
+      { label: "Account", href: "/interviewer/account", icon: KeyRound, status: "live" },
+    ],
   },
 ];
-
-export const CANDIDATE_NOTIFICATIONS: NavItem = {
-  label: "Notifications",
-  href: "/portal/notifications",
-  icon: Bell,
-  status: "planned",
-};
 
 export function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

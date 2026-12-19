@@ -11,8 +11,8 @@ export function Card({ className, interactive, as: Tag = "div", ...props }: Card
   return (
     <Tag
       className={cn(
-        "rounded-2xl border border-line bg-surface shadow-sm",
-        interactive && "transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md",
+        "surface-card rounded-2xl",
+        interactive && "lift",
         className,
       )}
       {...props}
@@ -34,7 +34,7 @@ export function CardHeader({
   return (
     <div className={cn("flex items-start gap-4 px-5 pt-5 sm:px-6 sm:pt-6", className)}>
       <div className="min-w-0 flex-1">
-        <h2 className="text-[0.9375rem] font-semibold text-fg">{title}</h2>
+        <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-fg">{title}</h2>
         {description && <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{description}</p>}
       </div>
       {action}

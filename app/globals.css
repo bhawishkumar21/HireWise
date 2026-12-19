@@ -1,38 +1,59 @@
 @import "tailwindcss";
 
 /* =============================================================================
-   HireWise design tokens
-   Theme is driven by <html data-theme="light|dark">, set before first paint by
-   the inline script in app/layout.tsx and switched by <ThemeToggle/>.
+   HireWise design system — "Night Shift" (recovered) — white by default
+   White canvas, electric purple for people/talent and primary actions,
+   electric blue reserved for AI insight, pink as the neon accent. The neon
+   gradient (purple → blue → pink) is used sparingly: hero type, the profile
+   gauge, the calendar focus panel and the footer wordmark.
+   Palette recovered from the first redesign's tokens (no Git history exists).
+   Theme: <html data-theme="light|dark">, set before first paint (layout.tsx).
+   Components read semantic tokens only — never raw hex.
    ============================================================================= */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* ---------- Light theme (default) ---------- */
 :root {
   color-scheme: light;
 
-  /* Neutrals — cool, faintly green-tinted greys */
-  --canvas: #f5f7f6;
+  --canvas: #f6f5fb;
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --subtle: #eef2f0;
-  --line: #e1e6e3;
-  --line-strong: #c9d1cc;
-  --fg: #0d1512;
-  --fg-muted: #46524c;
-  --fg-subtle: #66726c;
+  --subtle: #efedf7;
+  --line: #e3e0ee;
+  --line-strong: #cdc8dd;
+  --fg: #0d0b17;
+  --fg-muted: #4a4660;
+  --fg-subtle: #69657f;
 
-  /* Brand — "Wise green" */
-  --brand: #0c6e5b;
-  --brand-hover: #095a4a;
+  /* Brand — electric purple (people, talent, primary actions) */
+  --brand: #6a2fe0;
+  --brand-hover: #5a22cc;
   --brand-fg: #ffffff;
-  --brand-soft: #e2f2ed;
-  --brand-ink: #0a6553;
+  --brand-soft: #efe8fd;
+  --brand-ink: #5b24c9;
 
-  /* AI accent — reserved for AI-generated insight */
-  --ai: #6243e8;
-  --ai-soft: #efebff;
-  --ai-ink: #5134d4;
+  /* AI — electric blue, reserved for AI-generated insight */
+  --ai: #2a66f0;
+  --ai-soft: #e8effe;
+  --ai-ink: #1d4fc4;
+  --ai-fg: #ffffff;
+
+  /* Neon accent — pink (highlights, never for meaning) */
+  --pink: #d6409f;
+  --pink-soft: #fbe7f3;
+  --pink-ink: #b0287f;
+
+  /* Headline tones (animated typography): purple, blue, pink, violet */
+  --tone-1: #6a2fe0;
+  --tone-2: #2a66f0;
+  --tone-3: #d6409f;
+  --tone-4: #8b3fd9;
+
+  /* Neon gradient — the signature, used sparingly */
+  --neon: linear-gradient(120deg, #6a2fe0 0%, #2a66f0 52%, #d6409f 100%);
+  --neon-soft: linear-gradient(120deg, #efe8fd 0%, #e8effe 52%, #fbe7f3 100%);
 
   /* Feedback */
   --success: #15803d;
@@ -44,16 +65,22 @@
   --danger: #c2362f;
   --danger-soft: #fcebe9;
   --danger-ink: #b42318;
-  --info: #2563eb;
-  --info-soft: #e9f0fe;
-  --info-ink: #1d4ed8;
+  --info: #0e7fb8;
+  --info-soft: #e4f3fb;
+  --info-ink: #0b6795;
 
-  /* Elevation */
-  --shadow-xs: 0 1px 2px rgba(13, 21, 18, 0.05);
-  --shadow-sm: 0 1px 2px rgba(13, 21, 18, 0.04), 0 2px 6px -1px rgba(13, 21, 18, 0.06);
-  --shadow-md: 0 2px 4px -1px rgba(13, 21, 18, 0.05), 0 8px 20px -6px rgba(13, 21, 18, 0.1);
-  --shadow-lg: 0 4px 8px -2px rgba(13, 21, 18, 0.05), 0 24px 48px -12px rgba(13, 21, 18, 0.18);
-  --ring: color-mix(in srgb, var(--brand) 35%, transparent);
+  /* Focus, elevation, glow (lavender-tinted shadows) */
+  --focus: #6a2fe0;
+  --ring: color-mix(in srgb, var(--brand) 32%, transparent);
+  --highlight: rgba(255, 255, 255, 0.9);
+  --shadow-xs: 0 1px 2px rgba(13, 11, 23, 0.05);
+  --shadow-sm: 0 1px 2px rgba(13, 11, 23, 0.04), 0 2px 8px -2px rgba(13, 11, 23, 0.07);
+  --shadow-md: 0 2px 4px -1px rgba(13, 11, 23, 0.05), 0 10px 24px -8px rgba(60, 30, 140, 0.14);
+  --shadow-lg: 0 4px 8px -2px rgba(13, 11, 23, 0.05), 0 28px 56px -16px rgba(60, 30, 140, 0.22);
+  --glow-brand: 0 10px 30px -12px color-mix(in srgb, var(--brand) 55%, transparent);
+  --glow-ai: 0 10px 30px -12px color-mix(in srgb, var(--ai) 55%, transparent);
+  --glow-pink: 0 10px 30px -12px color-mix(in srgb, var(--pink) 55%, transparent);
+  --atmosphere: 0.45;
 
   /* Data-viz categorical slots — fixed order, validated palette (light steps) */
   --series-1: #2a78d6;
@@ -67,46 +94,67 @@
   --series-other: #a8a69f;
 }
 
+/* ---------- Dark theme (opt-in) ---------- */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #0a0e0c;
-  --surface: #111714;
-  --surface-raised: #161d1a;
-  --subtle: #1a2320;
-  --line: #222c28;
-  --line-strong: #33403a;
-  --fg: #edf2ef;
-  --fg-muted: #b3beb8;
-  --fg-subtle: #86928c;
+  --canvas: #050509;
+  --surface: #0b0b12;
+  --surface-raised: #10101a;
+  --subtle: #15151f;
+  --line: #1d1c2a;
+  --line-strong: #2c2b3f;
+  --fg: #f5f4fa;
+  --fg-muted: #aeabc2;
+  --fg-subtle: #817e99;
 
-  --brand: #3fd4a7;
-  --brand-hover: #63dfb9;
-  --brand-fg: #04241b;
-  --brand-soft: rgba(63, 212, 167, 0.12);
-  --brand-ink: #6fe2bf;
+  --brand: #7137e8;
+  --brand-hover: #8150f0;
+  --brand-fg: #ffffff;
+  --brand-soft: rgba(113, 55, 232, 0.16);
+  --brand-ink: #b9a0ff;
 
-  --ai: #a493ff;
-  --ai-soft: rgba(164, 147, 255, 0.14);
-  --ai-ink: #bcafff;
+  --ai: #3478ff;
+  --ai-soft: rgba(52, 120, 255, 0.15);
+  --ai-ink: #8fb5ff;
+  --ai-fg: #ffffff;
+
+  --pink: #e05cb1;
+  --pink-soft: rgba(224, 92, 177, 0.15);
+  --pink-ink: #f29bd2;
+
+  --tone-1: #b9a0ff;
+  --tone-2: #8fb5ff;
+  --tone-3: #f29bd2;
+  --tone-4: #d0a8ff;
+
+  --neon: linear-gradient(120deg, #8150f0 0%, #3478ff 52%, #e05cb1 100%);
+  --neon-soft: linear-gradient(120deg, rgba(113, 55, 232, 0.18) 0%, rgba(52, 120, 255, 0.14) 52%, rgba(224, 92, 177, 0.16) 100%);
 
   --success: #4ade80;
   --success-soft: rgba(74, 222, 128, 0.12);
-  --success-ink: #7ee8a6;
+  --success-ink: #86efac;
   --warning: #fbbf24;
   --warning-soft: rgba(251, 191, 36, 0.12);
   --warning-ink: #fcd34d;
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.12);
   --danger-ink: #fca5a5;
-  --info: #60a5fa;
-  --info-soft: rgba(96, 165, 250, 0.12);
-  --info-ink: #93c5fd;
+  --info: #56c2f5;
+  --info-soft: rgba(86, 194, 245, 0.12);
+  --info-ink: #93dafb;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px -1px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 2px 4px -1px rgba(0, 0, 0, 0.4), 0 10px 24px -6px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 4px 8px -2px rgba(0, 0, 0, 0.4), 0 28px 56px -12px rgba(0, 0, 0, 0.65);
+  --focus: #b9a0ff;
+  --ring: color-mix(in srgb, var(--brand) 45%, transparent);
+  --highlight: rgba(255, 255, 255, 0.045);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 2px 4px -1px rgba(0, 0, 0, 0.5), 0 14px 32px -10px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 32px 64px -16px rgba(0, 0, 0, 0.85);
+  --glow-brand: 0 0 0 1px rgba(113, 55, 232, 0.35), 0 12px 36px -10px rgba(113, 55, 232, 0.6);
+  --glow-ai: 0 0 0 1px rgba(52, 120, 255, 0.3), 0 12px 36px -10px rgba(52, 120, 255, 0.55);
+  --glow-pink: 0 0 0 1px rgba(224, 92, 177, 0.3), 0 12px 36px -10px rgba(224, 92, 177, 0.5);
+  --atmosphere: 1;
 
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -137,6 +185,14 @@
   --color-ai: var(--ai);
   --color-ai-soft: var(--ai-soft);
   --color-ai-ink: var(--ai-ink);
+  --color-ai-fg: var(--ai-fg);
+  --color-pink: var(--pink);
+  --color-pink-soft: var(--pink-soft);
+  --color-pink-ink: var(--pink-ink);
+  --color-tone-1: var(--tone-1);
+  --color-tone-2: var(--tone-2);
+  --color-tone-3: var(--tone-3);
+  --color-tone-4: var(--tone-4);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-ink: var(--success-ink);
@@ -155,25 +211,33 @@
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: var(--font-archivo), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", monospace;
 }
 
-/* Radius scale (overrides Tailwind defaults so every component shares it). */
+/* Radius, motion and type scale (shared by the site and every workspace). */
 @theme {
+  /* Radius follows hierarchy: controls < cards < panels; pills are full. */
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
 
-  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  /* Motion tokens: micro (press/hover) · base (state change) · enter (reveal) */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-rise: rise 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-fade: fade 0.3s ease-out both;
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(10px);
     }
     to {
       opacity: 1;
@@ -190,6 +254,13 @@
   }
 }
 
+:root {
+  --dur-micro: 160ms;
+  --dur-base: 240ms;
+  --dur-enter: 520ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* Form control base — used by <Input>, <Select>, <Textarea>. */
 @utility control {
   width: 100%;
@@ -202,9 +273,9 @@
   box-shadow: var(--shadow-xs);
   outline: none;
   transition:
-    border-color 150ms,
-    box-shadow 150ms,
-    background-color 150ms;
+    border-color var(--dur-micro),
+    box-shadow var(--dur-micro),
+    background-color var(--dur-micro);
   &:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--fg-subtle) 60%, var(--line-strong));
   }
@@ -229,14 +300,53 @@
   }
 }
 
-/* Small caps label above section titles. */
+/* Small label above a page title (sentence case, no tracking). */
 @utility eyebrow {
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
   line-height: 1rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--brand-ink);
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--brand), var(--pink));
+  }
+}
+
+/* Raised surface: fine border, faint top highlight, lavender-tinted shadow. */
+@utility surface-card {
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, var(--highlight), transparent 38%) border-box,
+    var(--surface);
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    var(--shadow-sm);
+}
+
+/* Controlled glass — only for layers that float over content (bars, menus, dialogs). */
+@utility glass {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border-color: color-mix(in srgb, var(--line-strong) 70%, transparent);
+}
+
+/* Neon gradient text (purple → blue → pink), used sparingly. */
+@utility text-gradient {
+  background: linear-gradient(100deg, var(--brand-ink) 0%, var(--ai-ink) 55%, var(--pink-ink) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Neon fill for small marks (bars, dots, the gauge legend). */
+@utility bg-neon {
+  background-image: var(--neon);
 }
 
 @layer base {
@@ -248,13 +358,14 @@
     background: var(--canvas);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "ss01", "cv11";
   }
   ::selection {
-    background: color-mix(in srgb, var(--brand) 25%, transparent);
+    background: color-mix(in srgb, var(--brand) 35%, transparent);
+    color: var(--fg);
   }
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   h1,
@@ -275,20 +386,129 @@
     transform: rotate(90deg);
   }
 
-  /* Native <dialog> */
+  /* Native <dialog>: glass backdrop, rise in. */
   dialog::backdrop {
-    background: rgba(5, 10, 8, 0.5);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    background: color-mix(in srgb, var(--canvas) 62%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   dialog[open] {
-    animation: rise 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation: rise 0.26s var(--ease-out);
   }
   dialog[open]::backdrop {
-    animation: fade 0.2s ease-out;
+    animation: fade 0.22s ease-out;
+  }
+  /* Side drawers slide in from their own edge instead of rising. */
+  dialog.drawer-left[open] {
+    animation: drawer-left 0.34s var(--ease-out);
+  }
+  dialog.drawer-right[open] {
+    animation: drawer-right 0.34s var(--ease-out);
+  }
+}
+@keyframes drawer-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes drawer-right {
+  from {
+    transform: translateX(100%);
   }
 }
 
+/* ---------- Workspace motion (HR, interviewer, candidate) ----------
+   New page content rises in with a short stagger. The wrapper persists
+   across client navigations, so each page change replays it (cheap page
+   transition). Transform + opacity only. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-enter > * {
+    animation: rise var(--dur-enter) var(--ease-out) both;
+  }
+  .app-enter > *:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .app-enter > *:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .app-enter > *:nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .app-enter > *:nth-child(n + 5) {
+    animation-delay: 200ms;
+  }
+}
+
+/* Skeleton shimmer: a light band slides across (transform only). */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg) 6%, transparent), transparent);
+  animation: shimmer 1.6s var(--ease-in-out-soft) infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Chart bars grow from their baseline once (transform only). */
+@media (prefers-reduced-motion: no-preference) {
+  .bar-grow-x {
+    transform-origin: left center;
+    animation: grow-x 0.9s var(--ease-out) both;
+  }
+  .bar-grow-y {
+    transform-origin: center bottom;
+    animation: grow-y 0.8s var(--ease-out) both;
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Hover lift for interactive cards: shadow painted once, only opacity animates. */
+.lift {
+  position: relative;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) ease;
+}
+.lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-md), var(--glow-brand);
+  opacity: 0;
+  transition: opacity var(--dur-base) ease;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .lift:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--brand) 40%, var(--line-strong));
+  }
+  .lift:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Tiered reduced motion (accessible-animation skill): the global net below
+   stops movement; opacity/colour feedback and focus rings still work. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -298,4 +518,24 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .lift:hover {
+    transform: none;
+  }
+  .skeleton-shimmer::after {
+    display: none;
+  }
+}
+
+/* Signature neon panel: deep violet → electric blue with a pink flare.
+   Always white text (same in both themes). Used for focal surfaces only:
+   the calendar's selected-day panel, "today" cards, the gauge stage. */
+@utility neon-panel {
+  color: #ffffff;
+  background:
+    radial-gradient(120% 85% at 100% 0%, rgba(214, 64, 159, 0.55), transparent 58%),
+    radial-gradient(90% 70% at 0% 100%, rgba(42, 102, 240, 0.55), transparent 60%),
+    linear-gradient(150deg, #3a138f 0%, #5b24c9 45%, #2f54d8 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 24px 48px -20px rgba(91, 36, 201, 0.55);
 }

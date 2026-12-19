@@ -23,7 +23,7 @@ export function FunnelChart({ stages, rejected, received }: { stages: FunnelStag
                 </span>
               </div>
               <div className="h-3 w-full rounded-[4px] bg-subtle" aria-hidden>
-                <div className="h-3 rounded-[4px] bg-[var(--series-1)] transition-[width]" style={{ width: `${s.ofReceived === null ? 0 : Math.max(s.count ? 1.5 : 0, s.ofReceived * 100)}%` }} />
+                <div className="bar-grow-x h-3 rounded-[4px] bg-[var(--series-1)] transition-[width]" style={{ width: `${s.ofReceived === null ? 0 : Math.max(s.count ? 1.5 : 0, s.ofReceived * 100)}%` }} />
               </div>
               <p className="mt-1 text-xs text-fg-subtle">
                 {s.hint}
@@ -79,7 +79,7 @@ export function ApplicationsChart({ buckets, unit }: { buckets: Bucket[]; unit: 
                   aria-label={`${b.label}: ${b.count} application${b.count === 1 ? "" : "s"}`}
                 >
                   <span
-                    className="block w-full max-w-8 rounded-t-[4px] bg-[var(--series-1)] transition-opacity group-hover:opacity-80"
+                    className="bar-grow-y block w-full max-w-8 rounded-t-[4px] bg-[var(--series-1)] transition-opacity group-hover:opacity-80"
                     style={{ height: b.count ? `${(b.count / max) * 100}%` : 0 }}
                   />
                 </button>

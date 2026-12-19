@@ -72,7 +72,8 @@ export function SignInForm({ next, notice, audience = "candidate" }: { next: str
         </Button>
       </form>
       {unconfirmed && audience === "candidate" && <ResendConfirmation initialEmail={values.email} compact />}
-      {audience === "candidate" && (
+      {/* Interviewers: Google signs in to the invited account when the Google address matches it. */}
+      {audience !== "hr" && (
         <>
           <AuthDivider />
           <GoogleButton next={next} />
@@ -87,7 +88,7 @@ export function SignInForm({ next, notice, audience = "candidate" }: { next: str
         </p>
       ) : (
         <p className="text-center text-xs text-fg-subtle">
-          {audience === "hr" ? "HR accounts are created by an administrator." : "Interviewer accounts are set up by your HR team."}
+          {audience === "hr" ? "HR accounts are created by an administrator." : "Interviewer accounts are set up by your HR team — use the link in your invitation e-mail to choose a password."}
         </p>
       )}
     </div>

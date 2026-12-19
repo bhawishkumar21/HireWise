@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefcaseBusiness, ChevronDown, UserRound } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, ClipboardCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -11,15 +11,16 @@ import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 const LINKS = [
-  { id: "features", label: "Features" },
+  { id: "roles", label: "Roles" },
   { id: "how-it-works", label: "How it works" },
   { id: "ai", label: "AI screening" },
-  { id: "audiences", label: "For candidates" },
+  { id: "interviews", label: "Interviews" },
 ] as const;
 
 /** Existing sign-in routes for each kind of account. */
 const SIGN_IN = [
   { href: "/hr-sign-in", label: "HR team", hint: "Jobs, candidates and hiring", icon: BriefcaseBusiness },
+  { href: "/interviewer-sign-in", label: "Interviewer", hint: "Your interviews and feedback", icon: ClipboardCheck },
   { href: "/portal/sign-in", label: "Candidate", hint: "Your applications and profile", icon: UserRound },
 ] as const;
 
@@ -55,7 +56,7 @@ export function MarketingHeader() {
     <header
       className={cn(
         "sticky top-0 z-40 border-b transition-[background-color,border-color] duration-300",
-        scrolled ? "border-line/70 bg-canvas/80 backdrop-blur-xl" : "border-transparent bg-transparent",
+        scrolled ? "glass" : "border-transparent bg-transparent",
       )}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:h-[4.5rem] lg:px-8">
@@ -165,7 +166,7 @@ function SignInMenu() {
       <div
         id="sign-in-menu"
         hidden={!open}
-        className="absolute right-0 mt-2 w-64 origin-top-right rounded-2xl border border-line bg-surface-raised p-1.5 shadow-lg"
+        className="glass absolute right-0 mt-2 w-64 origin-top-right rounded-2xl border p-1.5 shadow-lg motion-safe:animate-[rise_0.2s_var(--ease-out)]"
       >
         {SIGN_IN.map((s) => (
           <Link

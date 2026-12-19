@@ -25,7 +25,11 @@ export interface InterviewerSession {
   email: string;
   interviewerId: string;
   name: string;
+  /** Signed in through an invitation link and has not chosen a password yet (UX flag only, not an access control). */
+  needsPassword: boolean;
 }
+
+export const ACCOUNT_PATH = "/interviewer/account";
 
 export type InterviewerSessionResult =
   | { ok: true; session: InterviewerSession }
@@ -42,16 +46,31 @@ export async function getInterviewerSession(): Promise<InterviewerSessionResult>
     return { ok: false, reason: "denied", message: known ? claim.error!.message : "Your interviewer access could not be checked. Please try again." };
   }
   const { data: me } = await client.from("interviewers").select("full_name").eq("interviewer_id", claim.data).maybeSingle();
+  const meta = (data.user.user_metadata ?? {}) as { needs_password?: boolean };
   return {
     ok: true,
-    session: { client, userId: data.user.id, email: data.user.email ?? "", interviewerId: claim.data as string, name: (me?.full_name as string) ?? data.user.email ?? "" },
+    session: {
+      client,
+      userId: data.user.id,
+      email: data.user.email ?? "",
+      interviewerId: claim.data as string,
+      name: (me?.full_name as string) ?? data.user.email ?? "",
+      needsPassword: meta.needs_password === true,
+    },
   };
 }
 
-/** For interviewer pages: the session, or a redirect to sign-in / an error message. */
+/**
+ * For interviewer pages: the session, or a redirect to sign-in / an error
+ * message. Someone who arrived through an invitation link is sent to choose a
+ * password first.
+ */
 export async function requireInterviewerPage(returnTo: string): Promise<{ session: InterviewerSession } | { error: string }> {
   const res = await getInterviewerSession();
-  if (res.ok) return { session: res.session };
+  if (res.ok) {
+    if (res.session.needsPassword && !returnTo.startsWith(ACCOUNT_PATH)) redirect(`${ACCOUNT_PATH}?welcome=1`);
+    return { session: res.session };
+  }
   if (res.reason === "signed_out") redirect(`/interviewer-sign-in?next=${encodeURIComponent(returnTo)}`);
   return { error: res.message };
 }
@@ -87,6 +106,8 @@ export interface AssignedInterview {
   feedback_id: string | null;
   feedback_submitted_at: string | null;
   feedback_updated_at: string | null;
+  /** 0011+: the interviewer's own recommendation (undefined on older databases). */
+  feedback_recommendation?: Recommendation | null;
 }
 
 export async function listMyAssignedInterviews(client: SupabaseClient): Promise<AssignedInterview[]> {

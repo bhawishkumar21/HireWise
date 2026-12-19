@@ -1,0 +1,94 @@
+/* Print stylesheet for the HireWise manual (rendered by Paged.js in Chrome). */
+:root {
+  --ink: #1d2433;
+  --muted: #5b6475;
+  --line: #d8dde6;
+  --soft: #f4f6fa;
+  --brand: #3b4fd8;
+  --brand-ink: #26338f;
+  --warn-bg: #fff6e5;
+  --warn-line: #e0a12b;
+  --note-bg: #eef2ff;
+}
+
+@page {
+  size: A4;
+  margin: 22mm 17mm 20mm 17mm;
+  @top-left { content: "HireWise — Project Manual"; font: 600 7.5pt "Segoe UI", Arial, sans-serif; color: #8a93a6; }
+  @top-right { content: string(chapter); font: 7.5pt "Segoe UI", Arial, sans-serif; color: #8a93a6; }
+  @bottom-left { content: "Audit date 19 December 2026 · Source-code based"; font: 7pt "Segoe UI", Arial, sans-serif; color: #9aa2b3; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 600 7.5pt "Segoe UI", Arial, sans-serif; color: #6b7386; }
+}
+@page cover { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@page toc { @top-right { content: "Contents"; } }
+
+html { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 9.6pt; line-height: 1.5; color: var(--ink); }
+body { margin: 0; }
+
+/* ---------- Cover ---------- */
+.cover { page: cover; height: 297mm; position: relative; break-after: page; background: #10163a; color: #fff; overflow: hidden; }
+.cover-band { position: absolute; inset: 0; background:
+  radial-gradient(circle at 85% 15%, rgba(110,130,255,.55), transparent 45%),
+  radial-gradient(circle at 10% 90%, rgba(60,200,190,.35), transparent 40%); }
+.cover-inner { position: relative; padding: 62mm 22mm 0 22mm; }
+.cover-kicker { text-transform: uppercase; letter-spacing: .18em; font-size: 8.5pt; color: #b9c2ff; margin: 0 0 6mm; }
+.cover-title { font-size: 54pt; font-weight: 800; letter-spacing: -.02em; margin: 0; line-height: 1; string-set: none; }
+.cover-sub { font-size: 19pt; font-weight: 300; margin: 5mm 0 22mm; color: #e3e7ff; max-width: 150mm; }
+.cover-meta { display: grid; gap: 4mm; margin: 0; max-width: 160mm; }
+.cover-meta div { display: grid; grid-template-columns: 32mm 1fr; border-top: 1px solid rgba(255,255,255,.18); padding-top: 3mm; }
+.cover-meta dt { font-size: 8pt; text-transform: uppercase; letter-spacing: .1em; color: #a9b3e6; }
+.cover-meta dd { margin: 0; font-size: 10pt; }
+.cover-note { margin-top: 26mm; max-width: 150mm; font-size: 8.5pt; color: #c5cbea; }
+
+/* ---------- TOC ---------- */
+.toc { page: toc; break-after: page; }
+.toc-title { font-size: 22pt; margin: 0 0 6mm; color: var(--brand-ink); string-set: chapter "Contents"; }
+.toc-list { list-style: none; padding: 0; margin: 0; }
+.toc-list li a { color: var(--ink); text-decoration: none; display: flex; align-items: baseline; }
+.toc-list li a::after { content: target-counter(attr(href), page); margin-left: auto; padding-left: 4mm; color: var(--muted); font-variant-numeric: tabular-nums; }
+.toc-list li a .fill { flex: 1; border-bottom: 1px dotted #b8bfcd; margin: 0 1.5mm; transform: translateY(-1mm); }
+.toc-1 { font-weight: 700; font-size: 10.5pt; margin-top: 3.2mm; }
+.toc-2 { font-size: 8.8pt; margin-left: 6mm; margin-top: .6mm; color: var(--muted); }
+
+/* ---------- Headings ---------- */
+h1.chapter { break-before: page; string-set: chapter content(text); font-size: 21pt; line-height: 1.15; color: var(--brand-ink);
+  margin: 0 0 5mm; padding-bottom: 3mm; border-bottom: 2.5px solid var(--brand); }
+h2 { font-size: 13.5pt; color: var(--ink); margin: 7mm 0 2.5mm; break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 2mm; color: var(--brand-ink); break-after: avoid; }
+h4 { font-size: 10pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+p { margin: 0 0 2.4mm; orphans: 3; widows: 3; }
+ul, ol { margin: 0 0 2.6mm; padding-left: 5.5mm; }
+li { margin: .5mm 0; }
+li input[type="checkbox"] { margin: 0 1.5mm 0 -4.5mm; transform: translateY(1px); }
+ul:has(> li > input[type="checkbox"]) { list-style: none; }
+a { color: var(--brand-ink); text-decoration: none; }
+strong { font-weight: 650; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 5mm 0; }
+
+code { font-family: "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 0.86em; background: var(--soft);
+  padding: .2mm 1mm; border-radius: 1mm; overflow-wrap: break-word; }
+pre.code { background: #0f1630; color: #e6e9f5; border-radius: 2mm; padding: 3mm 3.5mm; font-size: 7.8pt; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 3mm; break-inside: avoid; }
+pre.code code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+/* ---------- Tables ---------- */
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 8pt; line-height: 1.38; table-layout: auto; }
+thead { display: table-header-group; }
+th { background: #e9ecf5; color: #263050; text-align: left; font-weight: 650; padding: 1.4mm 1.8mm; border: 1px solid var(--line); }
+td { padding: 1.3mm 1.8mm; border: 1px solid var(--line); vertical-align: top; overflow-wrap: break-word; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: #fafbfd; }
+table.cols-6 , table.cols-7 { font-size: 7.3pt; }
+table.cols-6 td, table.cols-7 td, table.cols-6 th, table.cols-7 th { padding: 1.1mm 1.3mm; }
+td code, th code { font-size: .84em; padding: 0 .6mm; }
+code.long { overflow-wrap: anywhere; }
+
+/* ---------- Callouts ---------- */
+.callout { border-left: 3px solid var(--brand); background: var(--note-bg); padding: 2.4mm 3.5mm; margin: 2mm 0 4mm; border-radius: 0 2mm 2mm 0; break-inside: avoid; }
+.callout.warn { border-left-color: var(--warn-line); background: var(--warn-bg); }
+.callout p:last-child { margin-bottom: 0; }
+
+/* ---------- Diagrams ---------- */
+figure.diagram { margin: 2mm 0 5mm; padding: 3mm; border: 1px solid var(--line); border-radius: 2mm; background: #fff; break-inside: avoid; text-align: center; }
+figure.diagram svg { max-width: 100% !important; max-height: 205mm; height: auto; }
+pre.mermaid { margin: 0; background: none; color: inherit; white-space: pre-wrap; font-size: 7pt; }

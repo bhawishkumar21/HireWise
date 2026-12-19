@@ -2,6 +2,7 @@ import { TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { CountUp } from "./count-up";
 
 export interface StatTrend {
   /** Count in the current window (e.g. last 7 days). */
@@ -23,6 +24,16 @@ interface StatCardProps {
   href?: string;
 }
 
+/** Soft light behind the number, keyed to the tile's tone. */
+const GLOW: Record<NonNullable<StatCardProps["tone"]>, string> = {
+  brand: "var(--brand)",
+  ai: "var(--ai)",
+  success: "var(--success)",
+  danger: "var(--danger)",
+  info: "var(--info)",
+  warning: "var(--warning)",
+};
+
 const TONE: Record<NonNullable<StatCardProps["tone"]>, string> = {
   brand: "border-brand/20 bg-brand-soft text-brand-ink",
   ai: "border-ai/25 bg-ai-soft text-ai-ink",
@@ -42,23 +53,36 @@ export function StatCard({ label, value, icon: Icon, tone = "brand", trend, hint
           <Icon className="size-[18px]" aria-hidden />
         </span>
       </div>
-      <p className="mt-1 text-3xl leading-none font-bold tracking-tight text-fg">{value.toLocaleString("en")}</p>
+      <p className="font-display mt-2 text-[2rem] leading-none font-semibold tracking-[-0.03em] text-fg tabular-nums">
+        <CountUp value={value} />
+      </p>
       <div className="mt-3 min-h-5 text-xs text-fg-subtle">{trend ? <TrendLine trend={trend} /> : hint}</div>
     </>
   );
 
-  const cls = "flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm";
+  // A faint tone-coloured glow sits in the top-right corner of every tile.
+  const glow = (
+    <span
+      className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full opacity-[calc(0.22*var(--atmosphere))] blur-2xl"
+      style={{ background: GLOW[tone] }}
+      aria-hidden
+    />
+  );
+  const cls = "surface-card relative isolate flex flex-col overflow-hidden rounded-2xl p-5";
   if (href) {
     return (
-      <Link
-        href={href}
-        className={cn(cls, "transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md")}
-      >
+      <Link href={href} className={cn(cls, "lift")}>
+        {glow}
         {body}
       </Link>
     );
   }
-  return <div className={cls}>{body}</div>;
+  return (
+    <div className={cls}>
+      {glow}
+      {body}
+    </div>
+  );
 }
 
 function TrendLine({ trend }: { trend: StatTrend }) {

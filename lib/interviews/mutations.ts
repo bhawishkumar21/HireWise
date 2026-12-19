@@ -191,10 +191,10 @@ export async function createInterviewer(input: InterviewerInput, actor: HrActor)
   return ok({ interviewer_id: data.interviewer_id as string });
 }
 
-export async function updateInterviewer(interviewerId: string, input: InterviewerInput): Promise<InterviewResult<{ interviewer_id: string }>> {
+export async function updateInterviewer(interviewerId: string, input: InterviewerInput): Promise<InterviewResult<{ interviewer_id: string; wasActive: boolean }>> {
   if (!isUuid(interviewerId)) return fail(404, "Interviewer not found.");
   const db = getSupabaseAdmin();
-  const { data: current, error: readErr } = await db.from("interviewers").select("email").eq("interviewer_id", interviewerId).maybeSingle();
+  const { data: current, error: readErr } = await db.from("interviewers").select("email, is_active").eq("interviewer_id", interviewerId).maybeSingle();
   if (readErr) return interviewerDbFail(readErr);
   if (!current) return fail(404, "Interviewer not found.");
   const patch: Record<string, unknown> = {
@@ -205,9 +205,9 @@ export async function updateInterviewer(interviewerId: string, input: Interviewe
     is_active: input.is_active,
     email_notifications: input.email_notifications,
   };
-  // A new address must be claimed again by the account that owns it.
-  if (current.email !== input.email) patch.profile_id = null;
+  // A new address needs its own login: unlink the old one and start over.
+  if (current.email !== input.email) Object.assign(patch, { profile_id: null, invited_at: null, invited_by: null, invite_count: 0 });
   const { error } = await db.from("interviewers").update(patch).eq("interviewer_id", interviewerId);
   if (error) return interviewerDbFail(error);
-  return ok({ interviewer_id: interviewerId });
+  return ok({ interviewer_id: interviewerId, wasActive: current.is_active as boolean });
 }

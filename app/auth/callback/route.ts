@@ -5,6 +5,7 @@ import {
 } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  audienceForNext,
   destinationFor,
   safeNext,
   statusForAuthError,
@@ -103,7 +104,7 @@ async function landingFor(
     .maybeSingle();
   return destinationFor(
     (profile?.role as string | undefined) ?? "candidate",
-    "candidate",
+    audienceForNext(next),
     next,
   );
 }

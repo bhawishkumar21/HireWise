@@ -392,6 +392,11 @@ export function InterviewForm({ mode, interviewId, applications, interviewers, i
                               <span className="flex items-center gap-1.5 text-sm font-semibold text-fg">
                                 <span className="truncate">{i.full_name}</span>
                                 {busyHere && on && <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-label="Has a conflict" />}
+                                {i.has_account === false && (
+                                  <span className="shrink-0 rounded-full bg-subtle px-1.5 py-px text-[0.6875rem] font-medium text-fg-subtle" title="Invite them from Interviews → Interviewers so they can see this interview and submit feedback">
+                                    No login yet
+                                  </span>
+                                )}
                               </span>
                               <span className="block truncate text-xs text-fg-subtle">{[i.designation, i.department].filter(Boolean).join(" · ") || i.email}</span>
                             </span>

@@ -25,9 +25,11 @@ const WORKSPACES: Record<Workspace, { nav: NavSection[]; home: string; context: 
 export function HrShell({ children, account, workspace = "hr" }: { children: ReactNode; account?: ReactNode; workspace?: Workspace }) {
   const ws = WORKSPACES[workspace];
   return (
-    <div className="min-h-dvh lg:pl-68">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col border-r border-line bg-surface lg:flex">
-        <div className="flex h-16 items-center px-5">
+    <div className="relative isolate min-h-dvh lg:pl-68">
+      <Atmosphere />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col overflow-hidden border-r border-line bg-surface lg:flex">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(24rem_14rem_at_0%_0%,var(--brand-soft),transparent_70%)]" aria-hidden />
+        <div className="relative flex h-16 items-center px-5">
           <Logo href={ws.home} context={ws.context} />
         </div>
         <SidebarNav nav={ws.nav} label={ws.label} />
@@ -37,7 +39,7 @@ export function HrShell({ children, account, workspace = "hr" }: { children: Rea
       <div className="flex min-h-dvh flex-col">
         <Topbar account={account} workspace={workspace} />
         <main id="main" className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
+          <div className="app-enter mx-auto w-full max-w-7xl">{children}</div>
         </main>
       </div>
     </div>
@@ -46,11 +48,11 @@ export function HrShell({ children, account, workspace = "hr" }: { children: Rea
 
 function SidebarNav({ onNavigate, nav, label }: { onNavigate?: () => void; nav: NavSection[]; label: string }) {
   return (
-    <nav aria-label={label} className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+    <nav aria-label={label} className="relative flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
       {nav.map((section) => (
         <div key={section.title}>
           {section.title && (
-            <p className="mb-1.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-fg-subtle uppercase">
+            <p className="mb-1.5 px-3 text-xs font-medium text-fg-subtle">
               {section.title}
             </p>
           )}
@@ -64,6 +66,16 @@ function SidebarNav({ onNavigate, nav, label }: { onNavigate?: () => void; nav: 
         </div>
       ))}
     </nav>
+  );
+}
+
+/** Faint purple/blue lighting behind the workspace (dark theme only, via --atmosphere). */
+export function Atmosphere() {
+  return (
+    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden opacity-[var(--atmosphere)]" aria-hidden>
+      <div className="absolute -top-64 right-[-10%] h-[38rem] w-[48rem] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--brand)_13%,transparent),transparent)]" />
+      <div className="absolute top-[30%] -left-48 h-[34rem] w-[34rem] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--ai)_8%,transparent),transparent)]" />
+    </div>
   );
 }
 
@@ -93,7 +105,7 @@ function FooterLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function SidebarFooter() {
   return (
-    <div className="border-t border-line p-3">
+    <div className="relative border-t border-line p-3">
       <FooterLinks />
     </div>
   );
@@ -114,7 +126,7 @@ function CurrentSection({ nav }: { nav: NavSection[] }) {
 function Topbar({ account, workspace }: { account?: ReactNode; workspace: Workspace }) {
   const ws = WORKSPACES[workspace];
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
+    <header className="glass sticky top-0 z-20 flex h-16 items-center gap-3 border-b px-4 sm:px-6 lg:px-10">
       <MobileDrawer label={`${ws.label} navigation`} className="-ml-1 lg:hidden">
         {(close) => (
           <>

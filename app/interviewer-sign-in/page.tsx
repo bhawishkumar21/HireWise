@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard } from "@/components/portal/auth-card";
 import { SignInForm } from "@/components/portal/auth-forms";
+import { SignInRoles } from "@/components/portal/sign-in-roles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getInterviewerSession } from "@/lib/interviews/interviewer";
 
@@ -13,9 +14,12 @@ export default function InterviewerSignInPage({ searchParams }: PageProps<"/inte
   return (
     <div className="flex min-h-dvh flex-col justify-center px-4 py-10">
       <AuthCard title="HireWise interviewer workspace" description="Sign in to see the interviews assigned to you and submit feedback.">
-        <Suspense fallback={<Skeleton className="h-64" />}>
-          <SignIn searchParams={searchParams} />
-        </Suspense>
+        <div className="flex flex-col gap-5">
+          <SignInRoles current="interviewer" />
+          <Suspense fallback={<Skeleton className="h-64" />}>
+            <SignIn searchParams={searchParams} />
+          </Suspense>
+        </div>
       </AuthCard>
       <p className="mt-6 text-center text-sm text-fg-muted">
         HR team?{" "}

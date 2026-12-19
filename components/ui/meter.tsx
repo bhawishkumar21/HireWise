@@ -32,7 +32,7 @@ export function Meter({ label, value, tag, marker, tone = "brand" }: MeterProps)
         aria-label={typeof label === "string" ? label : undefined}
       >
         <div
-          className={cn("h-full rounded-full transition-[width] duration-500", tone === "ai" ? "bg-ai" : "bg-brand")}
+          className={cn("bar-grow-x h-full rounded-full transition-[width] duration-500", tone === "ai" ? "bg-[linear-gradient(90deg,var(--ai),color-mix(in_srgb,var(--ai)_60%,var(--brand)))]" : "bg-[linear-gradient(90deg,var(--brand),var(--ai))]")}
           style={{ width: `${pct}%` }}
         />
       </div>

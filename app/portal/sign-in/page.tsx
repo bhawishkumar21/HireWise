@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard } from "@/components/portal/auth-card";
 import { SignInForm } from "@/components/portal/auth-forms";
+import { SignInRoles } from "@/components/portal/sign-in-roles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSessionUser } from "@/lib/auth";
 
@@ -11,9 +12,12 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage({ searchParams }: PageProps<"/portal/sign-in">) {
   return (
     <AuthCard title="Welcome back" description="Sign in to manage your profile and resume.">
-      <Suspense fallback={<Skeleton className="h-72" />}>
-        <SignIn searchParams={searchParams} />
-      </Suspense>
+      <div className="flex flex-col gap-5">
+        <SignInRoles current="candidate" />
+        <Suspense fallback={<Skeleton className="h-72" />}>
+          <SignIn searchParams={searchParams} />
+        </Suspense>
+      </div>
     </AuthCard>
   );
 }

@@ -42,11 +42,16 @@ export const INTERVIEW_TYPE_LABEL: Record<StoredInterviewType, string> = {
   phone: "Phone",
 };
 
-export const RECOMMENDATION_META: Record<Recommendation, { label: string; tone: BadgeTone }> = {
-  strongly_recommended: { label: "Strongly recommended", tone: "success" },
-  recommended: { label: "Recommended", tone: "brand" },
-  neutral: { label: "Neutral", tone: "neutral" },
-  not_recommended: { label: "Not recommended", tone: "danger" },
+/**
+ * Interviewer recommendation. The stored enum values are unchanged since 0006
+ * (existing feedback keeps its meaning); only the wording is the hiring scale.
+ * A recommendation is advice to HR — never a hiring decision.
+ */
+export const RECOMMENDATION_META: Record<Recommendation, { label: string; tone: BadgeTone; description: string }> = {
+  strongly_recommended: { label: "Strong Hire", tone: "success", description: "Clearly exceeds the bar for this role." },
+  recommended: { label: "Hire", tone: "brand", description: "Meets the bar for this role." },
+  neutral: { label: "Maybe", tone: "neutral", description: "Mixed signals — needs another opinion." },
+  not_recommended: { label: "No Hire", tone: "danger", description: "Does not meet the bar for this role." },
 };
 
 export const DECISION_META: Record<InterviewDecision, { label: string; description: string; tone: BadgeTone }> = {
@@ -68,15 +73,25 @@ export const HISTORY_ACTION_LABEL: Record<HistoryAction, string> = {
 };
 
 export const RATING_CRITERIA = [
-  { key: "technical_knowledge_rating", label: "Technical knowledge" },
-  { key: "communication_rating", label: "Communication skills" },
-  { key: "problem_solving_rating", label: "Problem-solving ability" },
+  { key: "technical_knowledge_rating", label: "Technical skills" },
+  { key: "communication_rating", label: "Communication" },
+  { key: "problem_solving_rating", label: "Problem-solving" },
   { key: "experience_rating", label: "Relevant experience" },
-  { key: "overall_rating", label: "Overall performance" },
+  { key: "overall_rating", label: "Overall rating" },
 ] as const;
 export type RatingKey = (typeof RATING_CRITERIA)[number]["key"];
 
 export const RATING_LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"] as const;
+
+/** Interviewer login state (HR → Interviewers). */
+export type AccountState = "none" | "invited" | "active" | "disabled";
+
+export const ACCOUNT_STATE_META: Record<AccountState, { label: string; tone: BadgeTone; hint: string }> = {
+  none: { label: "No login yet", tone: "neutral", hint: "Send an invitation so they can see their interviews and submit feedback." },
+  invited: { label: "Invitation sent", tone: "warning", hint: "Waiting for them to open the invitation link and choose a password." },
+  active: { label: "Login active", tone: "success", hint: "Signs in at /interviewer-sign-in." },
+  disabled: { label: "Login deactivated", tone: "danger", hint: "Deactivated in User Management." },
+};
 
 /** Application stages from which an interview can be scheduled. */
 export const SCHEDULABLE_STATUSES = ["shortlisted", "interview_scheduled", "interview_completed"] as const;

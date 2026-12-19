@@ -9,6 +9,7 @@ import { Button, ButtonLink, Spinner } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
+  audienceForNext,
   CONFIRM_STATUSES,
   destinationFor,
   safeNext,
@@ -91,7 +92,7 @@ export function AuthConfirm() {
         );
         if (res.ok) {
           router.replace(
-            destinationFor(res.data.role ?? "candidate", "candidate", next),
+            destinationFor(res.data.role ?? "candidate", audienceForNext(next), next),
           );
           router.refresh();
           return;

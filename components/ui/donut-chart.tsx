@@ -88,7 +88,7 @@ export function DonutChart({
         </div>
       ) : (
         <div className={cn("flex flex-col items-center gap-5", !stacked && "sm:flex-row sm:items-center")}>
-          <div className="relative shrink-0" style={{ width: size, height: size }}>
+          <div className="relative shrink-0 motion-safe:animate-[fade_0.7s_ease-out]" style={{ width: size, height: size }}>
             <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}: ${slices.map((s) => `${s.label} ${s.value}`).join(", ")}`}>
               {arcs.map((a) => (
                 <path

@@ -19,7 +19,7 @@ export function Table({ className, caption, children, ...props }: HTMLAttributes
 }
 
 export function THead({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("border-b border-line bg-subtle/60", className)} {...props} />;
+  return <thead className={cn("border-b border-line bg-subtle/50", className)} {...props} />;
 }
 
 export function TBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
@@ -27,7 +27,7 @@ export function TBody({ className, ...props }: HTMLAttributes<HTMLTableSectionEl
 }
 
 export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("transition-colors hover:bg-subtle/50", className)} {...props} />;
+  return <tr className={cn("transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--brand)_5%,transparent)]", className)} {...props} />;
 }
 
 export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
@@ -35,7 +35,7 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
     <th
       scope="col"
       className={cn(
-        "px-4 py-2.5 text-[0.6875rem] font-semibold tracking-wide whitespace-nowrap text-fg-subtle uppercase first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6",
+        "px-4 py-2.5 text-xs font-medium whitespace-nowrap text-fg-subtle first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6",
         className,
       )}
       {...props}

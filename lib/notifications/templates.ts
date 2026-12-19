@@ -417,7 +417,15 @@ function interviewBlocks(d: Payload, ctx: RenderContext, changed: boolean): Bloc
   const instructions = str(d, "instructions");
   const blocks: Block[] = [p(`Hi ${esc(firstName(ctx.recipientName))},`, `Hi ${firstName(ctx.recipientName)},`)];
 
-  if (changed) {
+  // An interviewer added to an interview that already existed (panel change).
+  if (isInterviewer && d.newly_assigned === true) {
+    blocks.push(
+      p(
+        `You've been added to the interview panel for <strong>${esc(candidate)}</strong> — <strong>${esc(job)}</strong> (${esc(round)}).`,
+        `You've been added to the interview panel for ${candidate} — ${job} (${round}).`,
+      ),
+    );
+  } else if (changed) {
     blocks.push(note("The schedule for this interview has changed", "Please use the updated details below. The previous time no longer applies.", "notice"));
     const prev = (d.previous && typeof d.previous === "object" ? d.previous : {}) as Payload;
     const ptz = str(prev, "timezone", str(d, "timezone", "UTC"));
@@ -476,17 +484,20 @@ const interviewScheduled: Renderer = (d, ctx) => {
 
 const interviewRescheduled: Renderer = (d, ctx) => {
   const isInterviewer = ctx.recipientRole === "interviewer";
+  // 0011: set on the copy for an interviewer who was not on the panel before this change.
+  const added = isInterviewer && d.newly_assigned === true;
   const job = str(d, "job_title", "the role");
   const round = str(d, "round_name", "Interview");
-  const subject = isInterviewer ? `Interview rescheduled: ${str(d, "candidate_name", "Candidate")} — ${round} (${job})` : `Interview rescheduled: ${round} for ${job}`;
+  const who = str(d, "candidate_name", "Candidate");
+  const subject = added ? `Interview assigned: ${who} — ${round} (${job})` : isInterviewer ? `Interview rescheduled: ${who} — ${round} (${job})` : `Interview rescheduled: ${round} for ${job}`;
   const { html, text } = layout({
     ctx,
-    preheader: `New time: ${fmtDate(str(d, "starts_at"), str(d, "timezone", "UTC"))}`,
-    heading: "Your interview has been rescheduled",
+    preheader: added ? `${round} on ${fmtDate(str(d, "starts_at"), str(d, "timezone", "UTC"))}` : `New time: ${fmtDate(str(d, "starts_at"), str(d, "timezone", "UTC"))}`,
+    heading: added ? "New interview assigned" : "Your interview has been rescheduled",
     footer: isInterviewer ? "You're receiving this because you're an interviewer on HireWise." : CANDIDATE_FOOTER,
     blocks: interviewBlocks(d, ctx, true),
   });
-  return { template: `interview_rescheduled_${isInterviewer ? "interviewer" : "candidate"}_v1`, subject, html, text };
+  return { template: added ? "interview_assigned_interviewer_v1" : `interview_rescheduled_${isInterviewer ? "interviewer" : "candidate"}_v1`, subject, html, text };
 };
 
 const candidateSelected: Renderer = (d, ctx) => {
