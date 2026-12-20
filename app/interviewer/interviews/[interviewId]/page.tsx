@@ -1,4 +1,5 @@
-import { Briefcase, Building2, Download, ExternalLink, FileText, GraduationCap, MapPin, MessageSquareText, Users, Video } from "lucide-react";
+import { Briefcase, Building2, Download, ExternalLink, FileText, GraduationCap, MapPin, MessageSquareText, Users, UsersRound, Video } from "lucide-react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -10,7 +11,7 @@ import { BackLink } from "@/components/jobs/job-page-parts";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { buttonStyles } from "@/components/ui/button";
+import { ButtonLink, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { LocalTime } from "@/components/ui/local-time";
 import { SectionError } from "@/components/ui/section-error";
@@ -68,6 +69,24 @@ async function Detail({ params }: { params: PageProps<"/interviewer/interviews/[
           </div>
         </div>
       </Card>
+
+      {iv.session_id && (
+        <Alert
+          tone="info"
+          title="Part of a group interview"
+          action={
+            <ButtonLink href={`/interviewer/sessions/${iv.session_id}`} variant="secondary" size="sm">
+              <UsersRound className="size-4" aria-hidden /> All candidates
+            </ButtonLink>
+          }
+        >
+          {b.candidate.full_name} joins a shared session with other candidates. The feedback below is for {b.candidate.full_name} only — submit it separately for each candidate from the{" "}
+          <Link href={`/interviewer/sessions/${iv.session_id}`} className="font-semibold underline">
+            group session
+          </Link>
+          .
+        </Alert>
+      )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">

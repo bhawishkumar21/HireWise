@@ -1,4 +1,5 @@
-import { Building2, CalendarCheck2, CalendarX2, Clock, Phone, Video } from "lucide-react";
+import { Building2, CalendarCheck2, CalendarX2, Clock, Phone, UsersRound, Video } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import {
@@ -63,5 +64,21 @@ export function RatingPips({ value, label, className }: { value: number; label?:
       </span>
       {label && <span className="sr-only">{label}</span>}
     </span>
+  );
+}
+
+/** Marks a candidate's interview that is part of a group session (0013); links to the session for HR. */
+export function GroupInterviewBadge({ href }: { href?: string }) {
+  const badge = (
+    <Badge tone="brand" icon={<UsersRound className="size-3" aria-hidden />}>
+      Group
+    </Badge>
+  );
+  return href ? (
+    <Link href={href} title="Open the group session" className="inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-brand/40">
+      {badge}
+    </Link>
+  ) : (
+    badge
   );
 }

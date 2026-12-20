@@ -5,6 +5,7 @@ import {
   CalendarClock,
   ClipboardList,
   FileText,
+  FileSearch,
   FileUser,
   FolderGit2,
   GraduationCap,
@@ -28,6 +29,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LocalTime } from "@/components/ui/local-time";
 import { SectionError } from "@/components/ui/section-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { listMyAnalyses } from "@/lib/ai/resume-analysis";
+import type { ResumeAnalysisRow } from "@/lib/ai/resume-analysis-schemas";
 import { listMyApplications, type MyApplication } from "@/lib/applications/portal";
 import { getCandidateProfile, getProfileActivity } from "@/lib/candidates/queries";
 import { fileFormatLabel, formatFileSize } from "@/lib/candidates/storage";
@@ -52,6 +55,9 @@ async function Dashboard() {
   const { client, candidateId } = auth.session;
 
   const data = await Promise.all([getCandidateProfile(client, candidateId), getProfileActivity(client, candidateId), listMyApplications(client)]).catch((err: unknown) => err as Error);
+  // Optional: never blocks the dashboard (e.g. before migration 0012 is applied).
+  const analyses = await listMyAnalyses(client, candidateId).catch(() => null);
+  const latestAnalysis = analyses?.ok ? (analyses.rows.find((r) => r.status === "completed") ?? null) : null;
   if (data instanceof Error) {
     console.error(data);
     return <SectionError title="Your dashboard could not be loaded" error={data} />;
@@ -83,6 +89,7 @@ async function Dashboard() {
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <ResumeStatus profile={profile} />
+          {analyses?.ok && profile.resumes.length > 0 && <ResumeAnalysisCard latest={latestAnalysis} />}
           <QuickActions />
           <RecentUpdates activity={activity} />
         </div>
@@ -245,6 +252,40 @@ function RecentUpdates({ activity }: { activity: ProfileActivity[] }) {
   );
 }
 
+/** Latest finished resume analysis (or an invitation to run one). */
+function ResumeAnalysisCard({ latest }: { latest: ResumeAnalysisRow | null }) {
+  const strong = latest?.matches?.filter((m) => m.recommendation !== "low_match").length ?? 0;
+  return (
+    <Card as="section" aria-labelledby="analysis-card-title">
+      <CardHeader title={<span id="analysis-card-title">Resume Analysis</span>} description={latest ? `Last analysed ${formatDateUTC(latest.completed_at ?? latest.created_at)}` : "Not analysed yet"} />
+      <div className="px-5 pt-4 pb-5 sm:px-6">
+        {latest && latest.overall_score !== null ? (
+          <div className="flex items-center gap-4">
+            <span className="inline-flex size-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-[linear-gradient(135deg,var(--brand),var(--ai))] text-white shadow-[var(--glow-brand)]">
+              <span className="font-display text-xl leading-none font-bold tabular-nums">{Math.round(latest.overall_score)}</span>
+              <span className="text-[0.6rem] font-semibold text-white/75">/100</span>
+            </span>
+            <p className="min-w-0 text-sm text-fg-muted">
+              Resume quality score
+              {latest.match_status === "completed" && (
+                <span className="block text-xs text-fg-subtle">
+                  {strong} role{strong === 1 ? "" : "s"} worth considering · {latest.quality?.suggestions.filter((x) => x.priority === "high").length ?? 0} high-priority suggestion
+                  {latest.quality?.suggestions.filter((x) => x.priority === "high").length === 1 ? "" : "s"}
+                </span>
+              )}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-fg-muted">Get a quality score, specific suggestions and matches with open roles — from your own resume.</p>
+        )}
+        <ButtonLink href="/portal/resume-analysis" size="sm" variant="secondary" className="mt-4 w-full">
+          <FileSearch className="size-4" aria-hidden /> {latest ? "Open my report" : "Analyse my resume"}
+        </ButtonLink>
+      </div>
+    </Card>
+  );
+}
+
 function QuickActions() {
   const actions = [
     { label: "Browse open roles", href: "/portal/jobs", icon: Search },
@@ -252,6 +293,7 @@ function QuickActions() {
     { label: "View my interviews", href: "/portal/interviews", icon: CalendarClock },
     { label: "Edit my profile", href: "/portal/profile", icon: UserRound },
     { label: "Manage my resume", href: "/portal/resume", icon: FileUser },
+    { label: "Analyse my resume", href: "/portal/resume-analysis", icon: FileSearch },
   ];
   return (
     <Card as="section" aria-labelledby="qa-title">

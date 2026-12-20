@@ -46,6 +46,8 @@ export interface InterviewListItem {
   interviewer_names: string[];
   assigned_count: number;
   feedback_count: number;
+  /** Group interview this candidate takes part in (0013); null for an individual interview or before 0013. */
+  session_id: string | null;
 }
 
 export interface InterviewStats {
@@ -108,10 +110,13 @@ export interface SchedulableApplication {
   status: ApplicationStatus;
 }
 
-const LIST_COLS =
-  "interview_id, application_id, round_number, round_name, interview_type, starts_at, ends_at, timezone, meeting_link, location, status, candidate_id, candidate_name, candidate_email, profile_picture_path, job_id, job_title, department, application_status, interviewer_ids, interviewer_names, assigned_count, feedback_count";
+/*
+ * Every column of interviews_overview. "*" rather than a list so the same
+ * code works before and after 0013 (which appends session_id to the view).
+ */
+const LIST_COLS = "*";
 
-type ListRow = Omit<InterviewListItem, "avatarUrl"> & { profile_picture_path: string | null };
+type ListRow = Omit<InterviewListItem, "avatarUrl" | "session_id"> & { profile_picture_path: string | null; session_id?: string | null };
 
 async function withAvatars(rows: ListRow[]): Promise<InterviewListItem[]> {
   const paths = [...new Set(rows.map((r) => r.profile_picture_path).filter((x): x is string => Boolean(x)))];
@@ -124,6 +129,7 @@ async function withAvatars(rows: ListRow[]): Promise<InterviewListItem[]> {
     ...r,
     interviewer_ids: r.interviewer_ids ?? [],
     interviewer_names: r.interviewer_names ?? [],
+    session_id: r.session_id ?? null,
     avatarUrl: profile_picture_path ? (urls.get(profile_picture_path) ?? null) : null,
   }));
 }
@@ -397,6 +403,8 @@ export interface InterviewRecord {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Group interview (0013); null for an individual interview. */
+  session_id: string | null;
 }
 
 export interface AssignedInterviewer {
@@ -518,9 +526,13 @@ export async function getAssignedInterviewers(interviewId: string): Promise<Assi
 
 export async function getInterviewRecord(interviewId: string): Promise<InterviewRecord | null> {
   if (!isUuid(interviewId)) return null;
-  const { data, error } = await getSupabaseAdmin().from("interviews").select(INTERVIEW_COLS).eq("interview_id", interviewId).maybeSingle();
+  // "*" so session_id (0013) is read when it exists; only the known columns are kept.
+  const { data, error } = await getSupabaseAdmin().from("interviews").select("*").eq("interview_id", interviewId).maybeSingle();
   if (error) throw new Error(`Failed to load the interview: ${error.message}`);
-  return (data as InterviewRecord | null) ?? null;
+  if (!data) return null;
+  const row = data as Record<string, unknown>;
+  const record = Object.fromEntries(INTERVIEW_COLS.split(", ").map((k) => [k, row[k]])) as Omit<InterviewRecord, "session_id">;
+  return { ...record, session_id: (row.session_id as string | null | undefined) ?? null };
 }
 
 export async function getInterviewDetail(interviewId: string): Promise<InterviewDetail | null> {
@@ -579,4 +591,74 @@ export async function getApplicationInterviews(applicationId: string): Promise<{
   if (ivs.error) throw new Error(ivs.error.message);
   if (decisions.error) throw new Error(decisions.error.message);
   return { interviews: await withAvatars((ivs.data ?? []) as ListRow[]), decisions: (decisions.data ?? []) as DecisionRecord[] };
+}
+
+/* ---------- Group interviews (0013) ---------- */
+
+export interface InterviewSessionRecord {
+  session_id: string;
+  job_id: string;
+  job_title: string;
+  department: string;
+  round_name: string;
+  interview_type: StoredInterviewType;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  meeting_link: string | null;
+  location: string | null;
+  instructions: string;
+  hr_notes: string;
+  /** Derived from the participants: scheduled while anyone is still scheduled. */
+  status: InterviewStatus;
+  participant_count: number;
+  scheduled_count: number;
+  completed_count: number;
+  cancelled_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InterviewSessionDetail {
+  session: InterviewSessionRecord;
+  /** One row per candidate (their own interview), by name. */
+  participants: InterviewListItem[];
+  interviewers: AssignedInterviewer[];
+}
+
+const MISSING_RELATION = new Set(["PGRST205", "42P01", "PGRST200"]);
+
+/** False until 0013_group_interviews.sql has been applied. */
+export async function groupInterviewsAvailable(): Promise<boolean> {
+  const { error } = await getSupabaseAdmin().from("interview_sessions").select("session_id").limit(1);
+  if (!error) return true;
+  if (MISSING_RELATION.has(error.code)) return false;
+  throw new Error(error.message);
+}
+
+/** HR: a group session with every participant (cancelled and completed ones included). Null when it doesn't exist or before 0013. */
+export async function getInterviewSessionDetail(sessionId: string): Promise<InterviewSessionDetail | null> {
+  if (!isUuid(sessionId)) return null;
+  const db = getSupabaseAdmin();
+  const [sessionRes, overviewRes, participantsRes] = await Promise.all([
+    db.from("interview_sessions").select("session_id, instructions, hr_notes").eq("session_id", sessionId).maybeSingle(),
+    db.from("interview_sessions_overview").select("*").eq("session_id", sessionId).maybeSingle(),
+    db.from("interviews_overview").select(LIST_COLS).eq("session_id", sessionId).order("candidate_name"),
+  ]);
+  if (sessionRes.error) {
+    if (MISSING_RELATION.has(sessionRes.error.code)) return null;
+    throw new Error(sessionRes.error.message);
+  }
+  if (overviewRes.error) throw new Error(overviewRes.error.message);
+  if (participantsRes.error) throw new Error(participantsRes.error.message);
+  if (!sessionRes.data || !overviewRes.data) return null;
+  const participants = await withAvatars((participantsRes.data ?? []) as ListRow[]);
+  // Every scheduled participant has the same panel; finished ones keep the panel they had.
+  const ref = participants.find((p) => p.status === "scheduled") ?? participants[0];
+  const interviewers = ref ? await getAssignedInterviewers(ref.interview_id) : [];
+  return {
+    session: { ...(overviewRes.data as Omit<InterviewSessionRecord, "instructions" | "hr_notes">), instructions: sessionRes.data.instructions as string, hr_notes: sessionRes.data.hr_notes as string },
+    participants,
+    interviewers,
+  };
 }

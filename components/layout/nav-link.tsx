@@ -83,7 +83,8 @@ function NavLinkView({ item, variant = "sidebar", onNavigate, active }: NavLinkP
       {variant === "bar" && active && (
         <span className="absolute inset-x-3 -bottom-[13px] h-0.5 origin-center rounded-full bg-[linear-gradient(90deg,var(--brand),var(--ai),var(--pink))] motion-safe:animate-[grow-x_0.32s_var(--ease-out)]" aria-hidden />
       )}
-      <Icon className={cn("size-4 shrink-0 transition-colors", active && "text-brand-ink")} aria-hidden />
+      {/* Bar: icons only from 2xl, so all candidate tabs + the account menu fit at 1280–1535px. */}
+      <Icon className={cn("size-4 shrink-0 transition-colors", active && "text-brand-ink", variant === "bar" && "hidden 2xl:block")} aria-hidden />
       <span className="truncate">{item.label}</span>
     </Link>
   );

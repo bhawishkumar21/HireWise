@@ -70,6 +70,36 @@ export const conflictCheckSchema = z.object({
   interviewer_ids: z.array(z.uuid()).max(10),
 });
 
+/* ---------- Group interviews (0013) ---------- */
+
+/** One session for several candidates of the same job. The database checks the job, stages, duplicates and conflicts again. */
+export const scheduleGroupInterviewSchema = z
+  .object({
+    job_id: z.uuid({ error: "Choose the job" }),
+    application_ids: z
+      .array(z.uuid({ error: "Choose a valid candidate" }))
+      .min(2, { error: "Choose at least two candidates (use a regular interview for one candidate)" })
+      .max(20, { error: "A group interview can include at most 20 candidates" })
+      .refine((ids) => new Set(ids).size === ids.length, { error: "A candidate is selected twice" }),
+    ...fields,
+  })
+  .superRefine(scheduleRules);
+export type ScheduleGroupInterviewInput = z.output<typeof scheduleGroupInterviewSchema>;
+
+/** Edit / reschedule a group session: same fields and rules as one interview. */
+export const updateGroupInterviewSchema = updateInterviewSchema;
+export type UpdateGroupInterviewInput = UpdateInterviewInput;
+
+export const groupConflictCheckSchema = z.object({
+  application_ids: z.array(z.uuid()).max(20),
+  exclude_session_id: z.uuid().optional(),
+  date: fields.date,
+  start_time: fields.start_time,
+  end_time: fields.end_time,
+  timezone: fields.timezone,
+  interviewer_ids: z.array(z.uuid()).max(10),
+});
+
 export const cancelInterviewSchema = z.object({
   reason: z.string().trim().min(5, { error: "Explain why the interview is cancelled (at least 5 characters)" }).max(2000, { error: "Keep the reason under 2,000 characters" }),
 });

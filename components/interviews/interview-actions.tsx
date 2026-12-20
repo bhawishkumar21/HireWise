@@ -22,21 +22,23 @@ interface Props {
   roundName: string;
   /** Other interviews of this application still scheduled (affects the pipeline sync message). */
   otherScheduled: number;
+  /** Part of a group interview (0013): time, link and panel are edited on the session. */
+  sessionId?: string | null;
 }
 
 /** Edit / reschedule / cancel / complete controls on the interview details page (HR). */
-export function InterviewActions({ interviewId, status, started, candidateName, roundName, otherScheduled }: Props) {
+export function InterviewActions({ interviewId, status, started, candidateName, roundName, otherScheduled, sessionId }: Props) {
   const [open, setOpen] = useState<"cancel" | "complete" | null>(null);
   if (status !== "scheduled") {
     return <p className="text-sm text-fg-muted">This interview is {status}. Its record and history are kept for reporting.</p>;
   }
   return (
     <div className="flex flex-col gap-2">
-      <ButtonLink href={`/hr/interviews/${interviewId}/edit`} variant="secondary" size="sm" className="justify-start">
-        <PencilLine className="size-4" aria-hidden /> Edit details
+      <ButtonLink href={sessionId ? `/hr/interviews/sessions/${sessionId}/edit` : `/hr/interviews/${interviewId}/edit`} variant="secondary" size="sm" className="justify-start">
+        <PencilLine className="size-4" aria-hidden /> {sessionId ? "Edit group session" : "Edit details"}
       </ButtonLink>
-      <ButtonLink href={`/hr/interviews/${interviewId}/edit?reschedule=1`} variant="secondary" size="sm" className="justify-start">
-        <CalendarClock className="size-4" aria-hidden /> Reschedule
+      <ButtonLink href={sessionId ? `/hr/interviews/sessions/${sessionId}/edit?reschedule=1` : `/hr/interviews/${interviewId}/edit?reschedule=1`} variant="secondary" size="sm" className="justify-start">
+        <CalendarClock className="size-4" aria-hidden /> {sessionId ? "Reschedule group" : "Reschedule"}
       </ButtonLink>
       <Button
         variant="secondary"
@@ -49,8 +51,9 @@ export function InterviewActions({ interviewId, status, started, candidateName, 
         <CalendarCheck2 className="size-4" aria-hidden /> Mark as completed
       </Button>
       <Button variant="danger-soft" size="sm" className="justify-start" onClick={() => setOpen("cancel")}>
-        <CalendarX2 className="size-4" aria-hidden /> Cancel interview
+        <CalendarX2 className="size-4" aria-hidden /> {sessionId ? "Cancel for this candidate only" : "Cancel interview"}
       </Button>
+      {sessionId && <p className="text-xs text-fg-subtle">Part of a group interview: time, link and panel are changed on the group session. Cancelling here removes only this candidate; the others stay scheduled.</p>}
       {!started && <p className="text-xs text-fg-subtle">You can mark it completed once it has started.</p>}
       {open && (
         <ReasonDialog

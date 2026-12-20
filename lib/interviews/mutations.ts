@@ -7,7 +7,7 @@ import { queueEmailDispatch } from "@/lib/notifications/service";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import type { ApplicationStatus } from "@/lib/types";
 import { zonedToUtc } from "./time";
-import type { DecisionInput, InterviewerInput, ScheduleInterviewInput, UpdateInterviewInput } from "./validation";
+import type { DecisionInput, InterviewerInput, ScheduleGroupInterviewInput, ScheduleInterviewInput, UpdateGroupInterviewInput, UpdateInterviewInput } from "./validation";
 
 /*
  * Interview writes. Every change goes through a database function
@@ -48,6 +48,8 @@ function dbFail(e: PostgrestError): InterviewResult<never> {
     }
     return { ok: false, status: 409, error: e.message, conflicts };
   }
+  // 0013 not applied yet: the group functions don't exist.
+  if (e.code === "PGRST202" && /group_interview|interview_session/.test(e.message)) return fail(503, GROUP_UNAVAILABLE);
   if (e.code === "23505" && /uq_interview_scheduled_round/.test(e.message)) {
     return fail(409, "This round is already scheduled for the application. Reschedule it instead of booking it twice.");
   }
@@ -67,6 +69,8 @@ function instants(v: { date: string; start_time: string; end_time: string; timez
   if (!start || !end) return null;
   return { start: start.toISOString(), end: end.toISOString() };
 }
+
+export const GROUP_UNAVAILABLE = "Group interviews are not available yet: apply database migration 0013_group_interviews.sql first.";
 
 const BAD_TIME = fail(422, "Please fix the highlighted fields.", { start_time: ["This time doesn't exist in the chosen time zone"] });
 
@@ -171,6 +175,99 @@ export async function recordDecision(interviewId: string, input: DecisionInput, 
   if (error) return dbFail(error);
   queueEmailDispatch();
   return ok(data);
+}
+
+/* ---------- Group interviews (0013_group_interviews.sql) ----------
+ * One interview_sessions row holds the shared meeting details; every
+ * candidate keeps their own interviews row (status, feedback, history,
+ * decision, e-mails). The session functions write all of it in one
+ * transaction, exactly like the individual functions above.
+ */
+
+export async function scheduleGroupInterview(input: ScheduleGroupInterviewInput, actor: HrActor): Promise<InterviewResult<{ session_id: string; interview_ids: string[]; participants: number; conflicts_overridden: number }>> {
+  const t = instants(input);
+  if (!t) return BAD_TIME;
+  if (new Date(t.start).getTime() <= Date.now()) return fail(422, "Please fix the highlighted fields.", { date: ["The interview must start in the future"] });
+  const { data, error } = await getSupabaseAdmin().rpc("schedule_group_interview", {
+    p_actor: actor.id,
+    p_job_id: input.job_id,
+    p_application_ids: input.application_ids,
+    p_round_name: input.round_name,
+    p_interview_type: input.interview_type,
+    p_starts_at: t.start,
+    p_ends_at: t.end,
+    p_timezone: input.timezone,
+    p_meeting_link: input.meeting_link || null,
+    p_location: input.location || null,
+    p_instructions: input.instructions,
+    p_hr_notes: input.hr_notes,
+    p_interviewer_ids: input.interviewer_ids,
+    p_allow_conflicts: input.allow_conflicts,
+  });
+  if (error) return dbFail(error);
+  queueEmailDispatch();
+  return ok(data);
+}
+
+export async function updateGroupInterview(sessionId: string, input: UpdateGroupInterviewInput, actor: HrActor): Promise<InterviewResult<{ session_id: string; action: "updated" | "rescheduled"; participants: number; conflicts_overridden: number }>> {
+  if (!isUuid(sessionId)) return fail(404, "Group interview not found.");
+  const t = instants(input);
+  if (!t) return BAD_TIME;
+  const { data, error } = await getSupabaseAdmin().rpc("update_group_interview", {
+    p_actor: actor.id,
+    p_session_id: sessionId,
+    p_round_name: input.round_name,
+    p_interview_type: input.interview_type,
+    p_starts_at: t.start,
+    p_ends_at: t.end,
+    p_timezone: input.timezone,
+    p_meeting_link: input.meeting_link || null,
+    p_location: input.location || null,
+    p_instructions: input.instructions,
+    p_hr_notes: input.hr_notes,
+    p_interviewer_ids: input.interviewer_ids,
+    p_reason: input.reason || null,
+    p_allow_conflicts: input.allow_conflicts,
+  });
+  if (error) return dbFail(error);
+  queueEmailDispatch();
+  return ok(data);
+}
+
+export async function cancelGroupInterview(sessionId: string, reason: string, actor: HrActor): Promise<InterviewResult<{ session_id: string; cancelled: number }>> {
+  if (!isUuid(sessionId)) return fail(404, "Group interview not found.");
+  const { data, error } = await getSupabaseAdmin().rpc("cancel_group_interview", { p_actor: actor.id, p_session_id: sessionId, p_reason: reason });
+  if (error) return dbFail(error);
+  return ok(data);
+}
+
+export async function completeGroupInterview(sessionId: string, note: string, actor: HrActor): Promise<InterviewResult<{ session_id: string; completed: number }>> {
+  if (!isUuid(sessionId)) return fail(404, "Group interview not found.");
+  const { data, error } = await getSupabaseAdmin().rpc("complete_group_interview", { p_actor: actor.id, p_session_id: sessionId, p_note: note || null });
+  if (error) return dbFail(error);
+  return ok(data);
+}
+
+export async function checkGroupConflicts(v: {
+  application_ids: string[];
+  exclude_session_id?: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  timezone: string;
+  interviewer_ids: string[];
+}): Promise<InterviewResult<{ conflicts: Conflict[] }>> {
+  const t = instants(v);
+  if (!t || t.end <= t.start) return ok({ conflicts: [] });
+  const { data, error } = await getSupabaseAdmin().rpc("interview_session_conflicts", {
+    p_interviewer_ids: v.interviewer_ids,
+    p_starts_at: t.start,
+    p_ends_at: t.end,
+    p_application_ids: v.application_ids,
+    p_exclude_session: v.exclude_session_id ?? null,
+  });
+  if (error) return dbFail(error);
+  return ok({ conflicts: (data ?? []) as Conflict[] });
 }
 
 /* ---------- Interviewers ---------- */

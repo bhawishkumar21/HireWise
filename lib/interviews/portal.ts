@@ -26,6 +26,8 @@ export interface MyInterview {
   instructions: string;
   cancelled_at: string | null;
   updated_at: string;
+  /** 0013+: a group interview (shared meeting with other candidates). Other participants are never exposed. */
+  is_group?: boolean;
 }
 
 export async function listMyInterviews(client: SupabaseClient): Promise<MyInterview[]> {

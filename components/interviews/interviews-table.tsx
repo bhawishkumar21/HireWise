@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import type { InterviewListItem } from "@/lib/interviews/queries";
-import { InterviewStatusBadge, InterviewTypeBadge } from "./interview-badges";
+import { GroupInterviewBadge, InterviewStatusBadge, InterviewTypeBadge } from "./interview-badges";
 import { InterviewWhen } from "./interview-when";
 
 export function InterviewersCell({ names }: { names: string[] }) {
@@ -42,7 +42,10 @@ export function InterviewsTable({ rows }: { rows: InterviewListItem[] }) {
                   <Link href={`/hr/interviews/${r.interview_id}`} className="block truncate font-semibold text-fg hover:text-brand-ink hover:underline">
                     {r.candidate_name}
                   </Link>
-                  <p className="truncate text-xs text-fg-subtle">{r.job_title}</p>
+                  <p className="flex min-w-0 items-center gap-1.5 text-xs text-fg-subtle">
+                    <span className="truncate">{r.job_title}</span>
+                    {r.session_id && <GroupInterviewBadge href={`/hr/interviews/sessions/${r.session_id}`} />}
+                  </p>
                 </div>
               </div>
             </TD>

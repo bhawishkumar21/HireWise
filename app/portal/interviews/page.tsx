@@ -2,7 +2,7 @@ import { Building2, CalendarClock, ClipboardList, Info, Video } from "lucide-rea
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { InterviewStatusBadge, InterviewTypeBadge } from "@/components/interviews/interview-badges";
+import { GroupInterviewBadge, InterviewStatusBadge, InterviewTypeBadge } from "@/components/interviews/interview-badges";
 import { InterviewWhen } from "@/components/interviews/interview-when";
 import { Alert } from "@/components/ui/alert";
 import { ButtonLink, buttonStyles } from "@/components/ui/button";
@@ -112,8 +112,12 @@ function InterviewItem({ it, highlight = false }: { it: MyInterview; highlight?:
         <div className="flex flex-wrap items-center gap-2">
           {ended ? <span className="text-xs font-semibold text-fg-subtle">Awaiting update</span> : <InterviewStatusBadge status={it.status} size="md" />}
           <InterviewTypeBadge type={it.interview_type} />
+          {it.is_group && <GroupInterviewBadge />}
         </div>
       </div>
+      {it.is_group && it.status !== "cancelled" && (
+        <p className="-mt-1 text-xs text-fg-muted">This is a group interview: other candidates for this role join the same session.</p>
+      )}
 
       <div className="grid gap-4 text-sm sm:grid-cols-2">
         <div>

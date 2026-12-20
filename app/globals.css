@@ -539,3 +539,15 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 24px 48px -20px rgba(91, 36, 201, 0.55);
 }
+
+/* Indeterminate progress (work whose duration the server doesn't report). */
+@keyframes hw-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hw-indeterminate > span { animation: hw-indeterminate 1.5s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hw-indeterminate > span { width: 100%; opacity: 0.5; }
+}

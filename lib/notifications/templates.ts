@@ -382,6 +382,12 @@ const applicationRejected: Renderer = (d, ctx) => {
   return { template: "candidate_rejected_v1", subject: `Update on your application for ${job}`, html, text };
 };
 
+/** Group interview (0013): candidate names on the interviewer copy only. */
+function groupCandidates(d: Payload): string[] {
+  return Array.isArray(d.group_candidates) ? d.group_candidates.filter((x): x is string => typeof x === "string") : [];
+}
+const isGroupCopy = (d: Payload) => typeof d.session_id === "string" && d.session_id.length > 0;
+
 function interviewRows(d: Payload, includeCandidate: boolean): [string, string | null, string?][] {
   const tz = str(d, "timezone", "UTC");
   const start = str(d, "starts_at");
@@ -392,13 +398,18 @@ function interviewRows(d: Payload, includeCandidate: boolean): [string, string |
   const round = str(d, "round_name");
   const roundNo = str(d, "round_number");
   const people = Array.isArray(d.interviewers) ? d.interviewers.filter((x): x is string => typeof x === "string").join(", ") : "";
+  const group = isGroupCopy(d) || d.is_group === true;
+  const names = groupCandidates(d);
   return [
-    ...(includeCandidate ? ([["Candidate", str(d, "candidate_name")]] as [string, string][]) : []),
+    ...(includeCandidate
+      ? ((isGroupCopy(d) && names.length ? [["Candidates", `${names.length}: ${names.join(", ")}`]] : [["Candidate", str(d, "candidate_name")]]) as [string, string][])
+      : []),
     ["Position", str(d, "job_title")],
-    ["Round", roundNo ? `Round ${roundNo} · ${round}` : round],
+    // Each candidate's own round number; a group session can mix rounds, so the interviewer copy shows the round name only.
+    ["Round", roundNo && !isGroupCopy(d) ? `Round ${roundNo} · ${round}` : round],
     ["Date", fmtDate(start, tz)],
     ["Time", fmtTimeRange(start, end, tz)],
-    ["Format", MODE_LABEL[mode] ?? mode],
+    ["Format", `${MODE_LABEL[mode] ?? mode}${group ? " · group session" : ""}`],
     ...(mode === "onsite"
       ? ([["Location", location || "To be confirmed by your recruiter"]] as [string, string][])
       : meeting
@@ -410,6 +421,8 @@ function interviewRows(d: Payload, includeCandidate: boolean): [string, string |
 
 function interviewBlocks(d: Payload, ctx: RenderContext, changed: boolean): Block[] {
   const isInterviewer = ctx.recipientRole === "interviewer";
+  const group = isInterviewer && isGroupCopy(d);
+  const count = groupCandidates(d).length;
   const job = str(d, "job_title", "the role");
   const candidate = str(d, "candidate_name", "the candidate");
   const round = str(d, "round_name", "Interview");
@@ -420,10 +433,15 @@ function interviewBlocks(d: Payload, ctx: RenderContext, changed: boolean): Bloc
   // An interviewer added to an interview that already existed (panel change).
   if (isInterviewer && d.newly_assigned === true) {
     blocks.push(
-      p(
-        `You've been added to the interview panel for <strong>${esc(candidate)}</strong> — <strong>${esc(job)}</strong> (${esc(round)}).`,
-        `You've been added to the interview panel for ${candidate} — ${job} (${round}).`,
-      ),
+      group
+        ? p(
+            `You've been added to the interview panel for a <strong>group interview</strong> — <strong>${esc(job)}</strong> (${esc(round)}) with ${count} candidates.`,
+            `You've been added to the interview panel for a group interview — ${job} (${round}) with ${count} candidates.`,
+          )
+        : p(
+            `You've been added to the interview panel for <strong>${esc(candidate)}</strong> — <strong>${esc(job)}</strong> (${esc(round)}).`,
+            `You've been added to the interview panel for ${candidate} — ${job} (${round}).`,
+          ),
     );
   } else if (changed) {
     blocks.push(note("The schedule for this interview has changed", "Please use the updated details below. The previous time no longer applies.", "notice"));
@@ -441,7 +459,12 @@ function interviewBlocks(d: Payload, ctx: RenderContext, changed: boolean): Bloc
     blocks.push(p("<strong>New schedule</strong>", "NEW SCHEDULE"));
   } else {
     blocks.push(
-      isInterviewer
+      group
+        ? p(
+            `You've been assigned to a <strong>group interview</strong> for <strong>${esc(job)}</strong> (${esc(round)}) with ${count} candidates. All candidates join the same session.`,
+            `You've been assigned to a group interview for ${job} (${round}) with ${count} candidates. All candidates join the same session.`,
+          )
+        : isInterviewer
         ? p(
             `You've been assigned to interview <strong>${esc(candidate)}</strong> for <strong>${esc(job)}</strong> (${esc(round)}).`,
             `You've been assigned to interview ${candidate} for ${job} (${round}).`,
@@ -453,10 +476,16 @@ function interviewBlocks(d: Payload, ctx: RenderContext, changed: boolean): Bloc
     );
   }
 
+  if (!isInterviewer && d.is_group === true) {
+    blocks.push(p("This is a <strong>group interview</strong>: other candidates for this role will join the same session.", "This is a group interview: other candidates for this role will join the same session."));
+  }
   blocks.push(details(interviewRows(d, isInterviewer)));
   if (instructions) blocks.push(note(isInterviewer ? "Instructions shared with the candidate" : "Instructions from the hiring team", instructions));
 
-  if (isInterviewer) {
+  if (group) {
+    blocks.push(button("Open group interview", link(ctx, `/interviewer/sessions/${encodeURIComponent(str(d, "session_id"))}`)));
+    blocks.push(p("After the session, please submit separate feedback for each candidate in the interviewer workspace.", "After the session, please submit separate feedback for each candidate in the interviewer workspace."));
+  } else if (isInterviewer) {
     blocks.push(button("Open interview", link(ctx, `/interviewer/interviews/${encodeURIComponent(str(d, "interview_id"))}`)));
     blocks.push(p("After the interview, please submit your feedback in the interviewer workspace.", "After the interview, please submit your feedback in the interviewer workspace."));
   } else {
@@ -471,15 +500,20 @@ const interviewScheduled: Renderer = (d, ctx) => {
   const isInterviewer = ctx.recipientRole === "interviewer";
   const job = str(d, "job_title", "the role");
   const round = str(d, "round_name", "Interview");
-  const subject = isInterviewer ? `Interview assigned: ${str(d, "candidate_name", "Candidate")} — ${round} (${job})` : `Interview scheduled: ${round} for ${job}`;
+  const group = isInterviewer && isGroupCopy(d);
+  const subject = group
+    ? `Group interview assigned: ${round} (${job}) — ${groupCandidates(d).length} candidates`
+    : isInterviewer
+      ? `Interview assigned: ${str(d, "candidate_name", "Candidate")} — ${round} (${job})`
+      : `Interview scheduled: ${round} for ${job}`;
   const { html, text } = layout({
     ctx,
     preheader: `${round} on ${fmtDate(str(d, "starts_at"), str(d, "timezone", "UTC"))}`,
-    heading: isInterviewer ? "New interview assigned" : "Your interview is scheduled",
+    heading: group ? "New group interview assigned" : isInterviewer ? "New interview assigned" : "Your interview is scheduled",
     footer: isInterviewer ? "You're receiving this because you're an interviewer on HireWise." : CANDIDATE_FOOTER,
     blocks: interviewBlocks(d, ctx, false),
   });
-  return { template: `interview_scheduled_${isInterviewer ? "interviewer" : "candidate"}_v1`, subject, html, text };
+  return { template: group ? "interview_scheduled_interviewer_group_v1" : `interview_scheduled_${isInterviewer ? "interviewer" : "candidate"}_v1`, subject, html, text };
 };
 
 const interviewRescheduled: Renderer = (d, ctx) => {
@@ -489,15 +523,36 @@ const interviewRescheduled: Renderer = (d, ctx) => {
   const job = str(d, "job_title", "the role");
   const round = str(d, "round_name", "Interview");
   const who = str(d, "candidate_name", "Candidate");
-  const subject = added ? `Interview assigned: ${who} — ${round} (${job})` : isInterviewer ? `Interview rescheduled: ${who} — ${round} (${job})` : `Interview rescheduled: ${round} for ${job}`;
+  const group = isInterviewer && isGroupCopy(d);
+  const n = groupCandidates(d).length;
+  const subject = group
+    ? added
+      ? `Group interview assigned: ${round} (${job}) — ${n} candidates`
+      : `Group interview rescheduled: ${round} (${job}) — ${n} candidates`
+    : added
+      ? `Interview assigned: ${who} — ${round} (${job})`
+      : isInterviewer
+        ? `Interview rescheduled: ${who} — ${round} (${job})`
+        : `Interview rescheduled: ${round} for ${job}`;
   const { html, text } = layout({
     ctx,
     preheader: added ? `${round} on ${fmtDate(str(d, "starts_at"), str(d, "timezone", "UTC"))}` : `New time: ${fmtDate(str(d, "starts_at"), str(d, "timezone", "UTC"))}`,
-    heading: added ? "New interview assigned" : "Your interview has been rescheduled",
+    heading: added ? (group ? "New group interview assigned" : "New interview assigned") : group ? "Group interview rescheduled" : "Your interview has been rescheduled",
     footer: isInterviewer ? "You're receiving this because you're an interviewer on HireWise." : CANDIDATE_FOOTER,
     blocks: interviewBlocks(d, ctx, true),
   });
-  return { template: added ? "interview_assigned_interviewer_v1" : `interview_rescheduled_${isInterviewer ? "interviewer" : "candidate"}_v1`, subject, html, text };
+  return {
+    template: group
+      ? added
+        ? "interview_assigned_interviewer_group_v1"
+        : "interview_rescheduled_interviewer_group_v1"
+      : added
+        ? "interview_assigned_interviewer_v1"
+        : `interview_rescheduled_${isInterviewer ? "interviewer" : "candidate"}_v1`,
+    subject,
+    html,
+    text,
+  };
 };
 
 const candidateSelected: Renderer = (d, ctx) => {

@@ -108,6 +108,8 @@ export interface AssignedInterview {
   feedback_updated_at: string | null;
   /** 0011+: the interviewer's own recommendation (undefined on older databases). */
   feedback_recommendation?: Recommendation | null;
+  /** 0013+: the group interview this candidate is part of (null / undefined for an individual interview). */
+  session_id?: string | null;
 }
 
 export async function listMyAssignedInterviews(client: SupabaseClient): Promise<AssignedInterview[]> {
@@ -121,6 +123,21 @@ export async function getMyAssignedInterview(client: SupabaseClient, interviewId
   const { data, error } = await client.from("my_assigned_interviews").select("*").eq("interview_id", interviewId).maybeSingle();
   if (error) throw new Error(`Failed to load the interview: ${error.message}`);
   return (data as AssignedInterview | null) ?? null;
+}
+
+/**
+ * Every participant of one group interview that is assigned to the signed-in
+ * interviewer (my_assigned_interviews, so RLS-bound). Empty when the session
+ * doesn't exist, isn't theirs, or 0013 isn't applied — the caller answers 404.
+ */
+export async function listMySessionInterviews(client: SupabaseClient, sessionId: string): Promise<AssignedInterview[]> {
+  if (!isUuid(sessionId)) return [];
+  const { data, error } = await client.from("my_assigned_interviews").select("*").eq("session_id", sessionId).order("candidate_name");
+  if (error) {
+    if (error.code === "42703") return []; // session_id column missing: before 0013
+    throw new Error(`Failed to load the group interview: ${error.message}`);
+  }
+  return (data ?? []) as AssignedInterview[];
 }
 
 export interface MyFeedback {

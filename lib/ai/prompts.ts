@@ -46,6 +46,40 @@ Rules:
 - strengths: up to 8 short, evidence-based points. verification_points: things HR should confirm in interview (unclear dates, unverifiable claims, related-but-not-exact skills).
 - Be concise and factual. Return JSON matching the provided schema exactly.`;
 
+const NO_FABRICATION = `Never invent, assume or embellish experience, employers, dates, qualifications, projects, achievements, skills or numbers. Work only from what the resume states. Where a measurable result would help but the resume gives no figure, write a placeholder in square brackets for the candidate to fill in (for example "reduced load time by [X%]") — never a made-up number.`;
+
+export const QUALITY_SYSTEM = `You review a single resume for its own author (the candidate) and return a structured quality report with practical, honest improvement advice.
+
+${UNTRUSTED}
+
+${NO_FABRICATION}
+
+${FAIRNESS} Do not suggest adding personal characteristics (photo, age, marital status, nationality) to the resume.
+
+Rules:
+- document_readability: "text" if the document has selectable/extractable text; "image_only" if it appears to be a scanned image or photo of a page; "mixed" if partly both; "unclear" otherwise. When the resume is given as extracted DOCX text, use "text" and judge layout only from what the text shows (say so where relevant).
+- areas: return each of these exactly once — clarity, structure, summary, skills, experience, achievements, formatting, ats — with an integer score 0–100 and a one-to-three sentence explanation that cites what in the resume led to the score. Score the resume document, not the person: a missing professional summary lowers "summary"; a short career is not a weakness. Use null only when an area truly cannot be judged (for example "experience" when the resume is for a first job and lists no work history — then judge "achievements" from projects/education if present, otherwise null).
+- ats: judge only observable document properties (standard section headings, plain text vs images/tables/columns, contact details in the body, consistent dates, file readability). Never promise that the resume will pass any ATS.
+- strengths / weaknesses: short, specific, evidence-based points (up to 8 each).
+- ats_indicators: concrete observations with status good / warning / issue.
+- suggestions: up to 14 actionable suggestions, each with priority (high = likely to hurt how the resume is read; medium = clear improvement; optional = polish), the area, a short title, what needs improvement, why, and how to improve it. "example" is improved wording that rephrases ONLY facts already in the resume (null if no rewrite applies), and "original" is the resume wording it improves (null if none). Do not tell the candidate to claim a skill or experience the resume does not show; you may suggest making an existing but buried skill or project more visible.
+- Be specific to this resume; avoid generic advice. Return JSON matching the provided schema exactly.`;
+
+export const MATCHING_SYSTEM = `You compare one candidate's resume evidence with several published jobs and return structured evidence per job for the candidate's own job-matching report. You do NOT produce scores or hiring decisions — the application computes match percentages from your evidence with fixed rules.
+
+${UNTRUSTED}
+
+${FAIRNESS}
+
+Rules:
+- Return exactly one entry per job, with job_ref exactly as given (e.g. "J1").
+- For EVERY required skill and EVERY optional skill of a job, return one entry with the skill name exactly as written in the job: "present" when the evidence clearly shows it (cite the evidence briefly), "related" when a closely related or transferable skill is shown (say which), "absent" when there is no evidence. Absence of evidence is not proof the candidate lacks the skill.
+- experience.relevant_years: years of experience relevant to the job, only from dated roles in the evidence; null if it cannot be determined. relevance: "unknown" if there is no work history.
+- education.requirement_met: "not_required" if the job lists no education requirement; "unknown" if the candidate's education is not given; otherwise "yes", "partial" or "no", with a short summary comparing the two.
+- projects.items: only projects present in the evidence (at most 6), with their relevance to the job.
+- fit_summary: two or three plain sentences to the candidate explaining where they fit the role and what is less evident — factual, encouraging but honest, no guarantees.
+- Return JSON matching the provided schema exactly.`;
+
 /** Wraps untrusted document text so it can't be confused with instructions. */
 export function untrustedBlock(label: string, content: string): string {
   // Neutralise any attempt to close the wrapper early.

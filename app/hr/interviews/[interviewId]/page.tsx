@@ -16,6 +16,7 @@ import {
   Scale,
   SquareKanban,
   UserRound,
+  UsersRound,
   Video,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -77,6 +78,19 @@ async function Detail({ params }: { params: PageProps<"/hr/interviews/[interview
   return (
     <>
       <Overview d={d} />
+      {iv.session_id && (
+        <Alert
+          tone="info"
+          title="Part of a group interview"
+          action={
+            <ButtonLink href={`/hr/interviews/sessions/${iv.session_id}`} variant="secondary" size="sm">
+              <UsersRound className="size-4" aria-hidden /> Open group session
+            </ButtonLink>
+          }
+        >
+          This candidate shares the session time and meeting link with other candidates for {d.job.title}. Feedback, the decision and the pipeline stage on this page are for {d.profile.candidate.full_name} only.
+        </Alert>
+      )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <InfoSection d={d} />
@@ -120,6 +134,7 @@ async function Detail({ params }: { params: PageProps<"/hr/interviews/[interview
                 candidateName={d.profile.candidate.full_name}
                 roundName={iv.round_name}
                 otherScheduled={otherScheduled}
+                sessionId={iv.session_id}
               />
               <div className="flex flex-col gap-2 border-t border-line pt-4">
                 <a href="#feedback" className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })}>
@@ -131,6 +146,11 @@ async function Detail({ params }: { params: PageProps<"/hr/interviews/[interview
                 <ButtonLink href={`/hr/applications/${d.application.application_id}`} variant="ghost" size="sm" className="justify-start">
                   <SquareKanban className="size-4" aria-hidden /> Open application
                 </ButtonLink>
+                {iv.session_id && (
+                  <ButtonLink href={`/hr/interviews/sessions/${iv.session_id}`} variant="ghost" size="sm" className="justify-start">
+                    <UsersRound className="size-4" aria-hidden /> Open group session
+                  </ButtonLink>
+                )}
               </div>
             </CardBody>
           </Card>

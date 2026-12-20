@@ -449,7 +449,7 @@ export function InterviewForm({ mode, interviewId, applications, interviewers, i
   );
 }
 
-function WhenPreview({ date, start, end, tz }: { date: string; start: string; end: string; tz: string }) {
+export function WhenPreview({ date, start, end, tz }: { date: string; start: string; end: string; tz: string }) {
   const s = zonedToUtc(date, start, tz)!.toISOString();
   const e = zonedToUtc(date, end, tz)?.toISOString() ?? s;
   // The viewer's own zone is only known in the browser.
@@ -463,7 +463,7 @@ function WhenPreview({ date, start, end, tz }: { date: string; start: string; en
   );
 }
 
-function ConflictPanel({ conflicts, checking, allow, onAllow, highlight }: { conflicts: Conflict[]; checking: boolean; allow: boolean; onAllow: (v: boolean) => void; highlight: boolean }) {
+export function ConflictPanel({ conflicts, checking, allow, onAllow, highlight }: { conflicts: Conflict[]; checking: boolean; allow: boolean; onAllow: (v: boolean) => void; highlight: boolean }) {
   if (conflicts.length === 0) {
     return (
       <p className="flex items-center gap-2 px-1 text-xs text-fg-subtle" aria-live="polite">

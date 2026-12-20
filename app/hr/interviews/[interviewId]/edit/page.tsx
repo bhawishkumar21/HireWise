@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { InterviewForm, type InterviewFormValues } from "@/components/interviews/interview-form";
@@ -37,6 +37,8 @@ async function Editor({ params, searchParams }: Props) {
     return <SectionError title="The interview could not be loaded" error={iv} />;
   }
   if (!iv) notFound();
+  // A group participant's time, link and panel belong to the session (0013).
+  if (iv.session_id) redirect(`/hr/interviews/sessions/${iv.session_id}/edit${reschedule ? "?reschedule=1" : ""}`);
 
   const header = (
     <>

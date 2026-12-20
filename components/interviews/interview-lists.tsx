@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LocalTime } from "@/components/ui/local-time";
 import { HISTORY_ACTION_LABEL, type HistoryAction } from "@/lib/interviews/constants";
 import type { ActivityItem, InterviewListItem } from "@/lib/interviews/queries";
-import { InterviewStatusBadge, InterviewTypeBadge } from "./interview-badges";
+import { GroupInterviewBadge, InterviewStatusBadge, InterviewTypeBadge } from "./interview-badges";
 import { InterviewWhen } from "./interview-when";
 
 export function UpcomingInterviewsCard({ rows, title = "Upcoming interviews", description = "The next scheduled interviews", action }: { rows: InterviewListItem[]; title?: string; description?: string; action?: ReactNode }) {
@@ -38,6 +38,7 @@ export function UpcomingInterviewsCard({ rows, title = "Upcoming interviews", de
                     {r.candidate_name}
                   </Link>
                   <InterviewStatusBadge status={r.status} />
+                  {r.session_id && <GroupInterviewBadge href={`/hr/interviews/sessions/${r.session_id}`} />}
                 </div>
                 <p className="truncate text-xs text-fg-muted">
                   {r.job_title} · {r.round_name}
